@@ -1,0 +1,30 @@
+# Karaoke
+
+Pega un link de YouTube y canta: la página reconoce la canción, trae su letra y la va marcando al ritmo.
+
+**Página:** https://andy-donato-mendoza-flores.github.io/karaoke/
+
+## Qué hace
+
+- Reconoce la canción por el título, el canal y la duración del video, y elige la versión de la letra que mejor calza.
+- Marca la letra palabra por palabra cuando la base trae esos tiempos; si no, línea por línea.
+- Muestra la carátula con un disco que gira, la foto del artista, la historia de la canción y a sus cantantes.
+- Cola de canciones, modo escenario, velocidad, tamaño de letra y ajuste fino si la letra va adelantada o atrasada.
+
+## De dónde salen los datos
+
+| Dato | Fuente |
+| --- | --- |
+| Video y audio | Reproductor oficial de YouTube |
+| Letra y tiempos | [LRCLIB](https://lrclib.net) |
+| Historia y fotos | Wikipedia, Wikidata y Wikimedia Commons |
+| Carátula y año | MusicBrainz y Cover Art Archive |
+
+La página no guarda ni descarga canciones. El historial y los ajustes quedan solo en el navegador de cada persona.
+
+## Archivos
+
+- `index.html`, `estilo.css`: la página y su diseño.
+- `reconocer.js`: lee el título del video, elige la letra y calcula los tiempos.
+- `app.js`: reproductor, letra animada, disco, historia y cantantes.
+- `js-yaml.min.js`: [js-yaml](https://github.com/nodeca/js-yaml) 4.1.0 (licencia MIT), para leer los tiempos por palabra.
