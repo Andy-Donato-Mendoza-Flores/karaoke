@@ -64,7 +64,7 @@ body{display:grid;grid-template-columns:224px minmax(0,1fr)}
 .marca{display:flex;align-items:center;gap:11px;font:400 25px/1 var(--titular)}
 .marca svg{width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px #000b,0 0 0 4px var(--luz),0 0 14px 4px color-mix(in oklab,var(--claro) 60%,transparent);margin:4px}
 .marca circle:nth-child(1){fill:var(--acento)}.marca circle:nth-child(2){fill:#0c0c0f}.marca circle:nth-child(3){fill:var(--luz)}
-#lado section{display:grid;gap:10px}#lado h2{font:600 14px/1.3 Figtree,system-ui,sans-serif;color:var(--suave)}
+#mov{justify-self:start}#lado section{display:grid;gap:10px}#lado h2{font:600 14px/1.3 Figtree,system-ui,sans-serif;color:var(--suave)}
 main{display:grid;gap:15px 14px;padding:14px max(16px,env(safe-area-inset-right,0px)) 20px 18px;height:100vh;height:100dvh;min-height:716px;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr) clamp(384px,calc((100vh - 186px)*1.094 - 128px),34vw);
   grid-template-rows:auto minmax(326px,1.6fr) auto minmax(204px,1fr);
@@ -229,6 +229,4 @@ details textarea{margin-bottom:12px;resize:vertical}
   .escena main{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"video" "verso" "barra"}
   .escena .arte,.escena .telon{display:none}.escena .verso{height:auto;margin:8px}
 }
-@media(prefers-reduced-motion:reduce){
-  :root{transition:none}.disco{animation:none}.saca,#versos,#versos li{transition:none}
-}
+.calma #versos,.calma #versos li,.calma .saca{transition:none}

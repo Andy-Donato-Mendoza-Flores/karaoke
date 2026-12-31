@@ -53,7 +53,7 @@ vec3 corredor(vec2 p,float asp){
   // luz que cae de los aros
   col+=cLuz*luzR*(.04+.07*techo)*cMetal*1.3*smoothstep(.8,2.4,t);
   float aro=smoothstep(.05+bl*.9,0.,dz-.012)*smoothstep(-.95,-.45,sin(th));
-  float lejos=smoothstep(2.2,5.0,t);em+=cLuz*aro*(.60+uPulso*.55)*lejos;
+  float lejos=smoothstep(2.8,6.2,t);em+=cLuz*aro*(.60+uPulso*.55)*lejos;
   // luces ovaladas del techo
   float zc=(fr<.5?fr:fr-1.)*L;
   for(int i=0;i<2;i++){float s=i==0?-1.:1.;float d=caja(vec2((th-PI*.5-s*.40)*1.55,zc),vec2(.23,.62),.23);
@@ -238,7 +238,7 @@ function Escena(lienzo){
   const brazoEn=a=>{const PX=.86,PY=-.72,p=Math.hypot(PX,PY),L=.98,ro=a<0?1.17:.93-.50*a,cg=Math.max(-1,Math.min(1,(ro*ro+p*p-L*L)/(2*ro*p))),an=Math.atan2(PY,PX)+Math.acos(cg);return[Math.cos(an)*ro,Math.sin(an)*ro]};
   E.pintar=dt=>{
     if(gl.isContextLost()||!w||!col.cFondo)return;dt=Math.min(dt,.1);t+=dt;const s=E.suena?1:0,q=E.quieta?0:1,k=1-Math.exp(-dt*2.2);
-    vg+=((s*3.49*E.vel)-vg)*(1-Math.exp(-dt*1.6));giro=(giro+vg*dt*q)%6.283185;vv+=((s?.95:.28)-vv)*k;viaje=(viaje+vv*dt*q)%3.1;
+    vg+=((s*3.49*E.vel)-vg)*(1-Math.exp(-dt*1.6));giro=(giro+vg*dt)%6.283185;vv+=((s?.95:.28)-vv)*k;viaje=(viaje+vv*dt*q)%3.1;
     pulso*=Math.exp(-dt*6);mouse=mouse.map((v,i)=>v+(mm[i]-v)*(1-Math.exp(-dt*5)));
     brazo+=((E.suena||E.avance>0?1:0)-brazo)*k;const a=brazoEn(-1),b=brazoEn(E.avance);const pt=[a[0]+(b[0]-a[0])*brazo,a[1]+(b[1]-a[1])*brazo];
     tapaM=Math.min(1,tapaM+dt*1.6);if(fotoNueva&&fotoM<.03){subir(2,fotoNueva);fotoAsp=fotoNueva.width/fotoNueva.height;fotoNueva=null;fotoMeta=1}
