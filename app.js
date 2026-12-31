@@ -8,6 +8,7 @@ const esperar=ms=>new Promise(r=>setTimeout(r,ms));
 const nodo=(tag,p={},...hijos)=>{const e=document.createElement(tag);for(const k in p)k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...hijos.filter(h=>h!=null));return e};
 const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem('karaoke-'+k))??d}catch{return d}};
 const guardar=(k,v)=>{try{v==null?localStorage.removeItem('karaoke-'+k):localStorage.setItem('karaoke-'+k,JSON.stringify(v))}catch{}};
+try{for(const v of['fichas','fichas2','fichas3','fichas4'])localStorage.removeItem('karaoke-'+v)}catch{}  // datos de versiones anteriores
 async function pedir(u,o={}){
   const c=new AbortController(),k=setTimeout(()=>c.abort(),o.espera||9000);
   try{const r=await fetch(u,{signal:c.signal,headers:o.cab||{}});if(!r.ok)throw Object.assign(Error('http '+r.status),{estado:r.status});return await r.json()}finally{clearTimeout(k)}
@@ -39,7 +40,7 @@ function medir(){
   cabina.medidas({ancho:t.width,alto:t.height,marco,radio,fotoDesde:chica?.46:.54,letraDesde:chica?2:Math.max(.2,($('verso').getBoundingClientRect().left-t.left)/t.width-.04),
     disco:{x:p.left-t.left+p.width/2,y:p.top-t.top+p.height/2-.105*u,u}});T.style.setProperty('--radio',radio+'px');sucia=true;
 }
-let antes3=0,lento=0,cuadros=0,hasta=0,tope=14;
+let antes3=0,lento=0,cuadros=0,hasta=0,tope=12;
 // a 60 cuadros por segundo; si el equipo no alcanza, pasa a 30 y luego baja la resolución
 function dibujar(ms){
   requestAnimationFrame(dibujar);if(document.hidden)return;const dt=ms-antes3;if(dt<tope)return;antes3=ms;
@@ -333,14 +334,18 @@ const deCommons=f=>f?`https://commons.wikimedia.org/wiki/Special:FilePath/${enco
 const VOZ=['Q177220','Q2643890','Q488205','Q2252262'];
 async function integrantes(q){
   const e=(await wd([q],'claims'))[q],foto=deCommons(valores(e,'P18')[0]?.v);if(ids(e,'P31').includes('Q5'))return{foto,gente:[]};
-  let m=valores(e,'P527').map(({v,c})=>({q:v.id,fin:anio(c.qualifiers?.P582),ex:!!c.qualifiers?.P582}));
-  if(!m.length){const j=await pedir('https://www.wikidata.org/w/api.php?'+new URLSearchParams({action:'query',list:'search',srsearch:'haswbstatement:P463='+q,srlimit:'10',format:'json',origin:'*'}));m=(j.query?.search||[]).map(s=>({q:s.title}))}
-  m=m.filter((x,i,a)=>x.q&&a.findIndex(y=>y.q===x.q)===i).slice(0,10);if(!m.length)return{foto,gente:[]};
+  const lapso=c=>({desde:anio(c?.qualifiers?.P580),fin:anio(c?.qualifiers?.P582),ex:!!c?.qualifiers?.P582});
+  let m=valores(e,'P527').map(({v,c})=>({q:v.id,...lapso(c)}));const lista=m.length>0;
+  if(!lista){const j=await pedir('https://www.wikidata.org/w/api.php?'+new URLSearchParams({action:'query',list:'search',srsearch:'haswbstatement:P463='+q,srlimit:'14',format:'json',origin:'*'}));m=(j.query?.search||[]).map(s=>({q:s.title}))}
+  m=m.filter((x,i,a)=>x.q&&a.findIndex(y=>y.q===x.q)===i).slice(0,14);if(!m.length)return{foto,gente:[]};
   const E=await wd(m.map(x=>x.q),'labels|descriptions|claims|sitelinks');
+  // si el grupo no los lista, el dato está en la ficha de cada persona, con sus fechas; sin fechas no se afirma que siga en el grupo
+  if(!lista)m=m.map(x=>{const l=lapso(valores(E[x.q],'P463').find(y=>y.v.id===q)?.c);return{...x,...l,ex:l.ex||!l.desde}});
   return{foto,gente:m.map(x=>{const e=E[x.q],s=e?.sitelinks,w=s?.eswiki||s?.enwiki;return{...x,humano:ids(e,'P31').includes('Q5'),n:e?.labels?.es?.value||e?.labels?.en?.value,d:e?.descriptions?.es?.value||e?.descriptions?.en?.value||'',
     foto:deCommons(valores(e,'P18')[0]?.v),voz:ids(e,'P106').some(i=>VOZ.includes(i))||ids(e,'P1303').includes('Q17172850'),u:w?`https://${s.eswiki?'es':'en'}.wikipedia.org/wiki/${encodeURIComponent(w.title.replace(/ /g,'_'))}`:''}})
-    .filter(x=>x.humano&&x.n).sort((a,b)=>(a.ex-b.ex||0)||(b.voz-a.voz)).slice(0,8)};
+    .filter(x=>x.humano&&x.n).sort((a,b)=>(a.ex-b.ex||0)||(b.voz-a.voz)||((b.fin||0)-(a.fin||0))).slice(0,8)};
 }
+const enGrupo=x=>x.fin?x.desde===x.fin?`En el grupo en ${x.fin}`:x.desde?`En el grupo de ${x.desde} a ${x.fin}`:`En el grupo hasta ${x.fin}`:x.desde?`En el grupo desde ${x.desde}`:'';
 const frase=(p,n=110)=>{const d=p.description||'';return d?d[0].toUpperCase()+d.slice(1):(p.extract||'').split('. ')[0].slice(0,n)};
 const parrafos=(p,max=2200)=>{let q=0;return(p.extract||'').split(/\n+/).map(s=>s.trim()).filter(s=>s&&(q+=s.length)<max+s.length)};
 /* disco de la canción: el campo «álbum» de su artículo en Wikipedia y, si no lo trae, «parte de» en Wikidata.
@@ -368,7 +373,7 @@ async function armarFicha(c,a,inv,seguro){
   for(const g of gente.slice(0,4)){
     const q=g.pageprops?.wikibase_item,w=q?await integrantes(q).catch(()=>null):null,foto=g.thumbnail?.source||w?.foto||'';
     r.voces.push({n:base(g.title),d:frase(g),foto,u:g.fullurl});if(!r.foto&&foto)r.foto=foto;
-    if(w?.gente.length)r.voces.push(...w.gente.map((x,i)=>({n:x.n,d:x.d?x.d[0].toUpperCase()+x.d.slice(1):'',foto:x.foto,u:x.u,voz:x.voz,ex:x.ex,fin:x.fin,de:i?'':base(g.title)})));
+    if(w?.gente.length)r.voces.push(...w.gente.map((x,i,t)=>({n:x.n,d:[x.d?x.d[0].toUpperCase()+x.d.slice(1):'',enGrupo(x)].filter(Boolean).join('. '),foto:x.foto,u:x.u,voz:x.voz,rotulo:i&&t[i-1].ex===x.ex?'':(x.ex?'Han pasado por ':'Integrantes de ')+base(g.title)})));
     r.hist.push({k:gente.length>1?base(g.title):'El artista',t:g.title,p:parrafos(g),u:g.fullurl,l:g.l});
   }
   for(const n of r.sinPagina||[])if((seguro||n!==a)&&!r.voces.some(v=>simil(v.n,n)>=.66)&&(gente.length===0||n!==a))r.voces.push({n,d:'',foto:'',u:''});
@@ -397,22 +402,22 @@ function pintarFicha(r){
   $('voces').replaceChildren(...r.voces.flatMap(v=>{
     const ini=()=>nodo('div',{className:'cara',textContent:(v.n.match(/\p{L}|\p{N}/u)||['?'])[0].toUpperCase()});
     const cara=v.foto?nodo('img',{className:'cara',src:v.foto,alt:'',loading:'lazy',onerror(){this.replaceWith(ini())}}):ini();
-    const li=nodo('li',{},cara,nodo('div',{},nodo('div',{className:'quien'},v.u?nodo('a',{className:'n',href:v.u,target:'_blank',rel:'noopener',textContent:v.n}):nodo('span',{className:'n',textContent:v.n}),v.voz?nodo('span',{className:'sello',textContent:'Canta'}):null),nodo('p',{className:'d',textContent:[v.d,v.ex?v.fin?`En el grupo hasta ${v.fin}`:'Exintegrante':''].filter(Boolean).join('. ')})));
-    return v.de?[nodo('li',{className:'grupo',textContent:`Integrantes de ${v.de}`}),li]:[li]}));
+    const li=nodo('li',{},cara,nodo('div',{},nodo('div',{className:'quien'},v.u?nodo('a',{className:'n',href:v.u,target:'_blank',rel:'noopener',textContent:v.n}):nodo('span',{className:'n',textContent:v.n}),v.voz?nodo('span',{className:'sello',textContent:'Canta'}):null),nodo('p',{className:'d',textContent:v.d})));
+    return v.rotulo?[nodo('li',{className:'grupo',textContent:v.rotulo}),li]:[li]}));
   $('vocesV').hidden=!!r.voces.length;$('vocesV').textContent='No encontré datos de quién la canta.';
   if(r.foto)retrato(r.foto).catch(()=>{});else retrato(miniatura(C.id,true)).catch(()=>{});
 }
 let contado='';
 async function contar(){
   const c=base(C.cancion||an?.hip[0]?.c||''),a=C.artista||an?.hip[0]?.a||'',k=plano(c+'|'+a),mio=turno;if(!c||contado===mio+k)return;contado=mio+k;
-  const ya=leer('fichas4',{})[k];
+  const ya=leer('fichas5',{})[k];
   const poner=r=>{if(mio!==turno||contado!==mio+k)return;pintarFicha(r);disco(r)};
   const disco=r=>{
     if(mio!==turno||contado!==mio+k)return;const w=r.dato||{},m=r.disco||{};
     $('album').textContent=(w.n?[w.n,w.a||m.a]:m.n?[m.n,m.a]:[w.a]).filter(Boolean).join(' · ');const u=w.u||m.u;if(u)caratula(u).catch(()=>{});
     const l=$('enDisco');if(l){l.textContent=lineaDisco();l.hidden=!l.textContent}
   };
-  const guardarla=r=>{if(r.hist.length||r.disco)guardar('fichas4',Object.fromEntries(Object.entries({[k]:r,...leer('fichas4',{}),...{[k]:r}}).slice(0,25)))};
+  const guardarla=r=>{if(r.hist.length||r.disco)guardar('fichas5',Object.fromEntries(Object.entries({[k]:r,...leer('fichas5',{}),...{[k]:r}}).slice(0,25)))};
   // si MusicBrainz no respondió, "disco" queda sin definir y se vuelve a intentar la próxima vez
   const completa=async r=>{if(r.dato?.u||r.disco!==undefined||!a)return;r.disco=await discoDe(c,a,r.dato?.n).catch(()=>undefined);if(r.disco!==undefined){disco(r);guardarla(r)}};
   if(ya){poner(ya);return completa(ya)}
