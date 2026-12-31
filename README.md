@@ -29,6 +29,8 @@ La página no guarda ni descarga canciones. El historial y los ajustes quedan so
 
 - `index.html`, `estilo.css`: la página y su diseño.
 - `reconocer.js`: lee el título del video, elige la letra y calcula los tiempos.
+- `datos.js`: quién canta, la historia y el disco, desde Wikipedia, Wikidata y MusicBrainz.
+- `buscar.js`: busca el video por el nombre de la canción.
 - `escena.js`: la escena en 3D (WebGL 2, sin librerías).
 - `colores.js`: saca la paleta de cada canción y cuida que todo se lea.
 - `app.js`: une todo: reproductor, letra animada, historia y cantantes.
