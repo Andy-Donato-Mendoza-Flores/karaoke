@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#071532">
+<meta name="theme-color" content="#161c29">
 <title>Karaoke</title>
 <meta name="description" content="Pega un link de YouTube y canta: la letra aparece sola, al ritmo de la canción, con el disco, la historia y los cantantes.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23a9c6ff'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23071532'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23a9c6ff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23fff3ec'/%3E%3Ccircle cx='16' cy='16' r='13.5' fill='%23c02d27'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23161c29'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23fff3ec'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap">
@@ -23,7 +23,7 @@
 </aside>
 
 <main id="panel">
-  <form class="pide" id="pide" autocomplete="off">
+  <form class="pide modulo luz" id="pide" autocomplete="off">
     <label class="oculto" for="link">Link de YouTube</label>
     <div class="campo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>
     <input id="link" type="text" inputmode="url" placeholder="Pega aquí el link de YouTube" spellcheck="false"></div>
@@ -32,11 +32,11 @@
     <p id="pideE" role="alert" hidden></p>
   </form>
 
-  <div class="telon" aria-hidden="true"><img id="foto" alt="" hidden></div>
+  <div class="telon" id="telon" aria-hidden="true"><canvas id="cabina"></canvas></div>
 
   <section class="arte" aria-label="Canción">
     <div class="pila" id="pila">
-      <div class="saca"><div class="disco" id="disco"><i id="etiqueta"></i></div><div class="brillo"></div></div>
+      <div class="saca"><div class="disco" id="disco"><i id="etiqueta"></i></div></div>
       <div class="funda" id="funda"></div>
     </div>
     <div class="nombre">
@@ -65,7 +65,7 @@
     </div>
   </section>
 
-  <section class="barra" aria-label="Reproducción">
+  <section class="barra modulo" aria-label="Reproducción">
     <button class="b redondo" id="play" type="button" aria-label="Reproducir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playI" d="M8 5l11 7-11 7z"/></svg></button>
     <span class="hora" id="hora">0:00</span>
     <div class="mapa" id="mapa"><div class="ondas" id="ondas"></div><input type="range" id="barrido" min="0" max="1" step="0.1" value="0" aria-label="Posición en la canción" disabled></div>
@@ -74,31 +74,31 @@
     <button class="b" id="compartir" type="button" disabled>Copiar link</button>
   </section>
 
-  <section class="tarjeta video" aria-label="Video">
+  <section class="tarjeta video modulo" aria-label="Video">
     <div class="pantalla"><div id="yt"></div><p id="ytV">El video sale aquí</p></div>
     <div class="ritmo">
-      <div class="ajuste"><button class="b" id="antes" type="button" aria-label="Adelantar la letra una décima">Antes</button><output id="desfase">0,0 s</output><button class="b" id="despues" type="button" aria-label="Atrasar la letra una décima">Después</button><button class="b lleno" id="entrada" type="button">Entra ahora</button></div>
+      <div class="ajuste"><button class="b" id="antes" type="button" aria-label="Adelantar la letra una décima">Antes</button><output id="desfase">0,0 s</output><button class="b" id="despues" type="button" aria-label="Atrasar la letra una décima">Después</button><button class="b lleno" id="entrada" type="button" title="Tócalo justo cuando empiece a cantarse la línea grande y la letra se acomoda sola">Entra ahora</button></div>
       <p class="tenue">¿La letra no calza? Toca «Entra ahora» justo cuando empiece a cantarse la línea grande.</p>
     </div>
   </section>
 
-  <section class="tarjeta historia" aria-labelledby="hHistoria">
+  <section class="tarjeta historia modulo luz" aria-labelledby="hHistoria"><div class="vidrio">
     <div class="titulillo"><h2 id="hHistoria">Historia</h2><div class="pestanas" id="pestanas" role="group" aria-label="Qué historia ver"></div></div>
     <div class="rollo" id="historia"><p class="vacio">La historia de la canción y del artista, tomada de Wikipedia.</p></div>
-  </section>
+  </div></section>
 
-  <section class="tarjeta voces" aria-labelledby="hVoces">
+  <section class="tarjeta voces modulo luz" aria-labelledby="hVoces"><div class="vidrio">
     <div class="titulillo"><h2 id="hVoces">Cantantes</h2></div>
     <div class="rollo"><ul id="voces"></ul><p class="vacio" id="vocesV">Quién canta, con su foto. Si es una banda, sus integrantes.</p></div>
-  </section>
+  </div></section>
 
-  <section class="tarjeta letra" aria-labelledby="hLetra">
+  <section class="tarjeta letra modulo luz" aria-labelledby="hLetra"><div class="vidrio">
     <div class="titulillo"><h2 id="hLetra">Letra</h2><button class="b chico" id="cambiar" type="button">Cambiar letra</button></div>
     <div class="rollo" id="rolloLetra"><ol id="toda"></ol><p class="vacio" id="letraV">La letra completa. Toca una línea para saltar a ella.</p></div>
-  </section>
+  </div></section>
 </main>
 
-<dialog id="cambio" aria-labelledby="hCambio">
+<dialog id="cambio" class="modulo" aria-labelledby="hCambio"><div class="vidrio">
   <div class="titulillo"><h2 id="hCambio">Cambiar la letra</h2><button class="b chico" id="cerrar" type="button">Cerrar</button></div>
   <form id="buscador" class="busca"><label>Canción<input id="bCancion" type="text"></label><label>Artista<input id="bArtista" type="text"></label><button class="b principal">Buscar</button></form>
   <p id="bEstado" role="status" class="tenue"></p>
@@ -109,10 +109,12 @@
     <textarea id="bTexto" rows="8" placeholder="Una frase por línea" spellcheck="false"></textarea>
     <button class="b principal" id="bUsar" type="button">Usar esta letra</button>
   </details>
-</dialog>
+</div></dialog>
 
 <script src="js-yaml.min.js" defer></script>
 <script src="reconocer.js" defer></script>
+<script src="colores.js" defer></script>
+<script src="escena.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>
