@@ -186,6 +186,19 @@ function idVideo(s){
   s=(s||'').trim();const m=s.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\/?\?(?:[^#\s]*?&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})(?![\w-])/i);
   return m?m[1]:/^[\w-]{11}$/.test(s)&&/[\d_A-Z-]/.test(s)?s:null;
 }
-const api={entre,plano,simil,contiene,base,analizar,puntuar,ordenar,leerLRC,leerArchivo,sinTiempos,aLRC,avance,idVideo,silabas,repartir,nueva};
+/* ---------- disco de la canción, leído del código de su artículo en Wikipedia ---------- */
+const sinWiki=s=>(s||'').replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>|<!--[\s\S]*?-->/gi,'').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/\{\{[^{}]*\}\}|'{2,}|<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+// devuelve {t: artículo enlazado, n: nombre} del álbum; "ajena" es cuando el artículo es de la canción original y se busca una versión
+function albumDe(w,quien,ajena){
+  const enlace=s=>{const m=(s||'').match(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/);if(m)return{t:m[1].trim(),n:sinWiki(m[2]||m[1]).replace(/\s*\([^()]*\)$/,'')};s=sinWiki(s);return /[\p{L}\p{N}]/u.test(s)&&!/^(sencillos?|singles?|ningun[oa]|no|n\s*\/?\s*[ad]|none|non-album single)$/i.test(s)?{t:'',n:s}:null};
+  const campo=(b,re)=>(b.match(new RegExp(`\\|\\s*(?:${re})\\s*=[ \\t]*([^\\n]*)`,'i'))||[])[1]||'';
+  for(const b of(w||'').split(/\{\{\s*(?=(?:ficha de (?:sencillo|canci[oó]n)|infobox (?:song|single))\b)/i).slice(1)){
+    const ar=sinWiki(campo(b,'artista|int[eé]rprete|artist'));if((ajena||ar)&&contiene(quien,ar)<.6)continue;
+    const x=enlace(campo(b,'[áa]lbum'));if(x)return x;
+  }
+  const m=(w||'').match(/\b(?:del|su|el|al|primer|segundo|tercer)\b[^\n.[\]]{0,30}[áa]lbum[^\n.[\]]{0,24}(\[\[[^\]]+\]\])/i);
+  return m&&contiene(quien,sinWiki(w.slice(Math.max(0,m.index-400),m.index+m[0].length)))>=.6?enlace(m[1]):null;
+}
+const api={entre,plano,simil,contiene,base,albumDe,analizar,puntuar,ordenar,leerLRC,leerArchivo,sinTiempos,aLRC,avance,idVideo,silabas,repartir,nueva};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else raiz.Reconocer=api;
 })(typeof window!=='undefined'?window:globalThis);

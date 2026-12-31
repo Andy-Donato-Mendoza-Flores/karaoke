@@ -2,7 +2,7 @@
    Historia, fotos y cantantes: Wikipedia, Wikidata y Wikimedia Commons. Carátula: MusicBrainz y Cover Art Archive. */
 (()=>{
 'use strict';
-const R=window.Reconocer,K=window.Colores,{entre,plano,simil,contiene,base}=R,$=id=>document.getElementById(id);
+const R=window.Reconocer,K=window.Colores,{entre,plano,simil,contiene,base,albumDe}=R,$=id=>document.getElementById(id);
 const mmss=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const esperar=ms=>new Promise(r=>setTimeout(r,ms));
 const nodo=(tag,p={},...hijos)=>{const e=document.createElement(tag);for(const k in p)k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...hijos.filter(h=>h!=null));return e};
@@ -340,20 +340,24 @@ async function integrantes(q){
 }
 const frase=(p,n=110)=>{const d=p.description||'';return d?d[0].toUpperCase()+d.slice(1):(p.extract||'').split('. ')[0].slice(0,n)};
 const parrafos=(p,max=2200)=>{let q=0;return(p.extract||'').split(/\n+/).map(s=>s.trim()).filter(s=>s&&(q+=s.length)<max+s.length)};
-// disco y año según Wikidata: el año es siempre el del disco que se nombra; sin disco, el de la canción
+/* disco de la canción: el campo «álbum» de su artículo en Wikipedia y, si no lo trae, «parte de» en Wikidata.
+   El año es siempre el del disco que se nombra; sin disco, el de la canción. La carátula sale de su identificador en MusicBrainz. */
 const anioDe=e=>valores(e,'P577').map(x=>+x.v.time.slice(1,5)).filter(Boolean).sort((a,b)=>a-b)[0]||'';
-async function datoDisco(q){
-  if(!q)return null;const e=(await wd([q],'claims'))[q],d=ids(e,'P361')[0];if(!d)return{n:'',a:anioDe(e)};
-  const x=(await wd([d],'labels|descriptions|claims'))[d],n=x?.labels?.es?.value||x?.labels?.en?.value||'';
-  // «parte de» también se usa para listas o repertorios: solo vale si es un disco
-  const disco=/\b(album|disco|ep|banda sonora|soundtrack|recopilatorio)\b/.test(plano(x?.descriptions?.es?.value+' '+x?.descriptions?.en?.value))||ids(x,'P31').some(t=>/^Q(482994|208569|169930|209939|222910|4176708)$/.test(t));
-  return n&&disco?{n,a:anioDe(x)}:{n:'',a:anioDe(e)};
+const tapaDe=e=>{const id=valores(e,'P436')[0]?.v;return id?frente(id):''},frente=id=>`https://coverartarchive.org/release-group/${id}/front-500`;
+const esDisco=x=>!!x&&(/\b(album|disco|ep|banda sonora|soundtrack|recopilatorio)\b/.test(plano((x.descriptions?.es?.value||'')+' '+(x.descriptions?.en?.value||'')))||ids(x,'P31').some(t=>/^Q(482994|208569|169930|209939|222910|4176708)$/.test(t)));
+async function datoDisco(p,a){
+  const quien=a.split(/\s*(?:,|&|\/|\bfeat\b|\bft\b)\s*/i)[0]||a,q=p.version?'':p.pageprops?.wikibase_item||'';
+  const pide=o=>pedir(`https://${p.l}.wikipedia.org/w/api.php?`+new URLSearchParams({action:'query',format:'json',formatversion:'2',origin:'*',redirects:'1',...o}),{espera:12000}).then(j=>j.query?.pages?.[0]);
+  const[w,e]=await Promise.all([pide({prop:'revisions',rvprop:'content',rvslots:'main',pageids:p.pageid,...(p.version?{}:{rvsection:'0'})}).then(x=>x?.revisions?.[0]?.slots?.main?.content||'').catch(()=>''),q?wd([q],'claims').then(x=>x[q]).catch(()=>null):null]);
+  const x=albumDe(w,quien,p.version),d=x?.t?(await pide({prop:'pageprops',ppprop:'wikibase_item',titles:x.t}).catch(()=>null))?.pageprops?.wikibase_item:x?'':ids(e,'P361')[0];
+  const i=d?(await wd([d],'labels|descriptions|claims').catch(()=>({})))[d]:null,ok=esDisco(i),n=x?.n||(ok?i.labels?.es?.value||i.labels?.en?.value||'':'');
+  return n?{n,a:ok?anioDe(i):'',u:(ok&&tapaDe(i))||tapaDe(e)}:e?{n:'',a:anioDe(e),u:tapaDe(e)}:null;
 }
 async function armarFicha(c,a,inv,seguro){
   const r={hist:[],voces:[],foto:''};
   const[cancion,todo]=await Promise.all([historiaCancion(c,a).catch(()=>null),a?paginaArtista(a).catch(()=>null):null]);
   if(cancion)r.hist.push({k:'La canción',t:cancion.title,p:parrafos(cancion),u:cancion.fullurl,l:cancion.l});
-  if(cancion&&!cancion.version)r.dato=await datoDisco(cancion.pageprops?.wikibase_item).catch(()=>null);
+  const dato=cancion?datoDisco(cancion,a).catch(()=>null):null;
   // el nombre completo puede ser una banda ("Simon & Garfunkel"); si no, se separan los artistas
   let gente=todo?[todo]:[];const nombres=[a,...(todo?[]:a.split(/\s*(?:,|&|\/|\bfeat\.?|\bft\.?|\bx\b|\by\b|\band\b|\bcon\b)\s*/i).filter(Boolean)),...inv];
   for(const n of nombres.slice(1,6)){if(gente.some(g=>simil(g.title,n)>=.66))continue;const p=await paginaArtista(n).catch(()=>null);if(p&&!gente.some(g=>g.pageid===p.pageid&&g.l===p.l))gente.push(p);else if(!p&&n.length>1&&!r.sinPagina?.includes(n))(r.sinPagina??=[]).push(n)}
@@ -365,23 +369,26 @@ async function armarFicha(c,a,inv,seguro){
     r.hist.push({k:gente.length>1?base(g.title):'El artista',t:g.title,p:parrafos(g),u:g.fullurl,l:g.l});
   }
   for(const n of r.sinPagina||[])if((seguro||n!==a)&&!r.voces.some(v=>simil(v.n,n)>=.66)&&(gente.length===0||n!==a))r.voces.push({n,d:'',foto:'',u:''});
-  return r;
+  r.dato=await dato;return r;
 }
-async function discoDe(c,a){
-  const t=s=>s.replace(/["\\]/g,' '),q=`recording:"${t(base(c))}" AND artist:"${t(a.split(/\s*(?:,|&|\bfeat\b)/i)[0])}"`;
-  // primero el disco o sencillo original; si no aparece, cualquiera que la traiga
-  for(const f of[' AND status:official AND primarytype:(album OR single) AND -secondarytype:(compilation OR live OR remix OR "dj-mix")','']){
-    const u='https://musicbrainz.org/ws/2/recording?'+new URLSearchParams({fmt:'json',limit:'25',query:q+f});
-    let j;for(let i=0;!j;i++)try{j=await pedir(u,{espera:12000})}catch(e){if(i>2)throw e;await esperar(1700*(i+1))}
-    const xs=(j.recordings||[]).filter(r=>simil(base(r.title),base(c))>=.8).flatMap(r=>(r.releases||[]).map(x=>{const g=x['release-group']||{},v=(x['artist-credit']||[])[0]?.name;return{id:g.id,n:g.title||x.title,f:x.date||'9999',m:(x.status==='Official'?0:2)+((g['secondary-types']||[]).length?3:0)+(v==='Various Artists'?3:0)+(g['primary-type']==='Album'?0:g['primary-type']==='Single'?.4:.8)}})).filter(x=>x.id);
-    xs.sort((a,b)=>a.m-b.m||a.f.localeCompare(b.f));const m=xs[0];if(m&&m.m<2.9)return{n:m.n,a:/^\d{4}/.test(m.f)&&m.f<'9999'?m.f.slice(0,4):'',u:`https://coverartarchive.org/release-group/${m.id}/front-500`};
-    await esperar(1200);
+/* último recurso para la carátula: buscar en MusicBrainz, que a veces está saturado y pide esperar */
+async function enMB(que,query,limit){
+  for(let i=0;;i++)try{return await pedir(`https://musicbrainz.org/ws/2/${que}?`+new URLSearchParams({fmt:'json',limit,query}),{espera:12000})}catch(e){if(i>2)throw e;await esperar(1700*(i+1))}
+}
+async function discoDe(c,a,album){
+  const t=s=>s.replace(/["\\]/g,' '),art=`AND artist:"${t(a.split(/\s*(?:,|&|\bfeat\b)/i)[0])}"`,otros=g=>(g['secondary-types']||[]).length,clase=g=>g['primary-type']==='Album'?0:g['primary-type']==='Single'?.4:.8;
+  const da=(n,f,id)=>({n,a:/^\d{4}/.test(f)&&f<'9999'?f.slice(0,4):'',u:frente(id)});
+  if(album){
+    const g=((await enMB('release-group',`releasegroup:"${t(album)}" ${art}`,'10'))['release-groups']||[]).filter(g=>simil(g.title,album)>=.8).sort((x,y)=>otros(x)-otros(y)||clase(x)-clase(y))[0];
+    return g?da(album,g['first-release-date']||'',g.id):null;
   }
-  return null;
+  const xs=((await enMB('recording',`recording:"${t(base(c))}" ${art}`,'100')).recordings||[]).filter(r=>simil(base(r.title),base(c))>=.8).flatMap(r=>(r.releases||[]).map(x=>{const g=x['release-group']||{},v=(x['artist-credit']||[])[0]?.name;return{id:g.id,n:g.title||x.title,f:x.date||'9999',m:(x.status==='Official'?0:2)+(otros(g)?3:0)+(v==='Various Artists'?3:0)+clase(g)}})).filter(x=>x.id);
+  const m=xs.sort((a,b)=>a.m-b.m||a.f.localeCompare(b.f))[0];return m&&m.m<2.9?da(m.n,m.f,m.id):null;
 }
+const lineaDisco=()=>{const t=$('album').textContent,m=t.match(/^(.*) · (\d{4})$/);return!t?'':m?`Esta canción está en el disco ${m[1]}, de ${m[2]}.`:/^\d{4}$/.test(t)?`Canción de ${t}.`:`Esta canción está en el disco ${t}.`};
 function pintarFicha(r){
   const ver=k=>{const h=r.hist[k];[...$('pestanas').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
-    $('historia').replaceChildren(...h.p.map(t=>nodo('p',{textContent:t})),nodo('p',{className:'fuente'},'Texto de ',nodo('a',{href:h.u,target:'_blank',rel:'noopener',textContent:`Wikipedia: ${h.t}`}),`${h.l==='en'?' (en inglés)':''}, licencia CC BY-SA.`));$('historia').scrollTop=0};
+    $('historia').replaceChildren(...(k?[]:[nodo('p',{className:'dato',id:'enDisco',textContent:lineaDisco(),hidden:!lineaDisco()})]),...h.p.map(t=>nodo('p',{textContent:t})),nodo('p',{className:'fuente'},'Texto de ',nodo('a',{href:h.u,target:'_blank',rel:'noopener',textContent:`Wikipedia: ${h.t}`}),`${h.l==='en'?' (en inglés)':''}, licencia CC BY-SA.`));$('historia').scrollTop=0};
   $('pestanas').replaceChildren(...(r.hist.length>1?r.hist.map((h,i)=>nodo('button',{type:'button',className:'b',textContent:h.k,onclick:()=>ver(i)})):[]));
   r.hist.length?ver(0):$('historia').replaceChildren(vacio('No encontré en Wikipedia una página sobre esta canción ni sobre el artista.'));
   $('voces').replaceChildren(...r.voces.flatMap(v=>{
@@ -395,15 +402,18 @@ function pintarFicha(r){
 let contado='';
 async function contar(){
   const c=base(C.cancion||an?.hip[0]?.c||''),a=C.artista||an?.hip[0]?.a||'',k=plano(c+'|'+a),mio=turno;if(!c||contado===mio+k)return;contado=mio+k;
-  const ya=leer('fichas3',{})[k];
+  const ya=leer('fichas4',{})[k];
   const poner=r=>{if(mio!==turno||contado!==mio+k)return;pintarFicha(r);disco(r)};
-  const disco=r=>{if(mio!==turno||contado!==mio+k)return;const d=r.disco||r.dato;$('album').textContent=d?[d.n,d.a].filter(Boolean).join(' · '):'';if(r.disco)caratula(r.disco.u).catch(()=>{})};
-  const guardarla=r=>{if(r.hist.length||r.disco)guardar('fichas3',Object.fromEntries(Object.entries({[k]:r,...leer('fichas3',{}),...{[k]:r}}).slice(0,25)))};
-  // si la base de discos no respondió, queda sin definir y se vuelve a intentar la próxima vez
-  const buscaDisco=()=>a?discoDe(c,a).catch(()=>undefined):Promise.resolve(null);
-  if(ya){poner(ya);if(ya.disco===undefined){ya.disco=await buscaDisco();if(ya.disco!==undefined){disco(ya);guardarla(ya)}}return}
-  const d=buscaDisco(),r=await armarFicha(c,a,an?.invitados||[],!!C.artista||!an?.hip[0]?.delCanal).catch(()=>({hist:[],voces:[],foto:''}));poner(r);guardarla(r);
-  r.disco=await d;if(r.disco!==undefined){disco(r);guardarla(r)}
+  const disco=r=>{
+    if(mio!==turno||contado!==mio+k)return;const w=r.dato||{},m=r.disco||{};
+    $('album').textContent=(w.n?[w.n,w.a||m.a]:m.n?[m.n,m.a]:[w.a]).filter(Boolean).join(' · ');const u=w.u||m.u;if(u)caratula(u).catch(()=>{});
+    const l=$('enDisco');if(l){l.textContent=lineaDisco();l.hidden=!l.textContent}
+  };
+  const guardarla=r=>{if(r.hist.length||r.disco)guardar('fichas4',Object.fromEntries(Object.entries({[k]:r,...leer('fichas4',{}),...{[k]:r}}).slice(0,25)))};
+  // si MusicBrainz no respondió, "disco" queda sin definir y se vuelve a intentar la próxima vez
+  const completa=async r=>{if(r.dato?.u||r.disco!==undefined||!a)return;r.disco=await discoDe(c,a,r.dato?.n).catch(()=>undefined);if(r.disco!==undefined){disco(r);guardarla(r)}};
+  if(ya){poner(ya);return completa(ya)}
+  const r=await armarFicha(c,a,an?.invitados||[],!!C.artista||!an?.hip[0]?.delCanal).catch(()=>({hist:[],voces:[],foto:''}));poner(r);guardarla(r);completa(r);
 }
 
 /* ---------- cola, historial y link ---------- */
