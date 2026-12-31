@@ -186,6 +186,16 @@ function idVideo(s){
   s=(s||'').trim();const m=s.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\/?\?(?:[^#\s]*?&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})(?![\w-])/i);
   return m?m[1]:/^[\w-]{11}$/.test(s)&&/[\d_A-Z-]/.test(s)?s:null;
 }
+/* ---------- limpiar los datos de la base de letras: la suben usuarios y a veces trae palabras sueltas como artista ---------- */
+const NADIE=/^(?:v[ií]deos?(?: oficial)?|audio|m[uú]sica|music|lyrics?|letras?|karaoke|official|oficial|topic|tema|vevo|youtube|spotify|unknown(?: artist)?|(?:artista )?desconocido|various(?: artists)?|varios(?: artistas)?|va|n\/?a|null|undefined|soundtrack|cover|remix)$/i;
+const CON=/\s*[([]?\s*\b(?:ft|feat|featuring)\b\.?\s+([^()[\]]+?)\s*[)\]]?\s*$/i;
+function limpiar(cancion,artista){
+  let con=[],c=(cancion||'').trim(),a=(artista||'').trim();
+  const m=c.match(/\s*[([]\s*(?:ft|feat|featuring)\b\.?\s+([^)\]]+)[)\]]/i)||c.match(CON);if(m&&c.replace(m[0],'').trim()){con.push(m[1].trim());c=c.replace(m[0],' ').replace(/\s+/g,' ').trim()}
+  const n=a.match(CON);if(n&&a.replace(n[0],'').trim()){con.push(n[1].trim());a=a.replace(n[0],'').trim()}
+  const v=a.split(/\s*[;,]\s*/).filter(Boolean),b=v.filter(x=>!NADIE.test(x));if(b.length&&b.length<v.length)a=b.join(', ');
+  return{cancion:c,artista:a.replace(/\s*;\s*/g,', '),con};
+}
 /* ---------- disco de la canción, leído del código de su artículo en Wikipedia ---------- */
 const sinWiki=s=>(s||'').replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>|<!--[\s\S]*?-->/gi,'').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/\{\{[^{}]*\}\}|'{2,}|<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 // devuelve {t: artículo enlazado, n: nombre} del álbum; "ajena" es cuando el artículo es de la canción original y se busca una versión
@@ -199,6 +209,6 @@ function albumDe(w,quien,ajena){
   const m=(w||'').match(/\b(?:del|su|el|al|primer|segundo|tercer)\b[^\n.[\]]{0,30}[áa]lbum[^\n.[\]]{0,24}(\[\[[^\]]+\]\])/i);
   return m&&contiene(quien,sinWiki(w.slice(Math.max(0,m.index-400),m.index+m[0].length)))>=.6?enlace(m[1]):null;
 }
-const api={entre,plano,simil,contiene,base,albumDe,analizar,puntuar,ordenar,leerLRC,leerArchivo,sinTiempos,aLRC,avance,idVideo,silabas,repartir,nueva};
+const api={entre,plano,simil,contiene,base,albumDe,limpiar,analizar,puntuar,ordenar,leerLRC,leerArchivo,sinTiempos,aLRC,avance,idVideo,silabas,repartir,nueva};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else raiz.Reconocer=api;
 })(typeof window!=='undefined'?window:globalThis);

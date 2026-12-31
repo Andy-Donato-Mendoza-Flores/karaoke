@@ -133,7 +133,7 @@ const LR='https://lrclib.net/api',CAB={'Lrclib-Client':'Karaoke web (https://git
 async function lr(ruta){
   for(let i=0;;i++)try{return await pedir(LR+ruta,{cab:CAB,espera:12000})}catch(e){if(i<2&&(e.estado===503||e.estado===429)){await esperar(1100*(i+1));continue}throw e}
 }
-const ficha=x=>({id:x.id,cancion:x.trackName||x.name||'',artista:x.artistName||'',album:x.albumName||'',dur:x.duration||0,instrumental:!!x.instrumental,palabra:!!x.hasWordSync,linea:x.hasSyncedLyrics??!!x.syncedLyrics,simple:x.hasPlainLyrics??!!x.plainLyrics});
+const ficha=x=>({id:x.id,...R.limpiar(x.trackName||x.name,x.artistName),album:x.albumName||'',dur:x.duration||0,instrumental:!!x.instrumental,palabra:!!x.hasWordSync,linea:x.hasSyncedLyrics??!!x.syncedLyrics,simple:x.hasPlainLyrics??!!x.plainLyrics});
 async function consultar(p){
   const q=new URLSearchParams(p);
   try{return(await lr('/v2/search?'+q)).map(ficha)}catch(e){if(e.estado!==404)throw e;return(await lr('/search?'+q)).map(ficha)}
@@ -196,7 +196,7 @@ async function elegir(xs,vale){
 }
 function usar(r,x){
   lineas=r.lineas;tipo=r.tipo;C.lid=x.id||null;C.texto=r.texto||'';
-  if(x.cancion){C.cancion=x.cancion;C.artista=x.artista||C.artista}
+  if(x.cancion){C.cancion=x.cancion;C.artista=x.artista||C.artista;C.conLetra=x.con||[]}
   nombre(C.cancion,C.artista);if(!errorVideo)avisar('');pintarLetra();ondas();act=-2;pintar(ahora());recordar();contar();
   ponTipo();
 }
@@ -371,8 +371,8 @@ async function datoDisco(p,a){
 const FUERTE=/\s*(?:;|,|\/|\(|\)|\[|\]|\bfeat(?:uring)?\b\.?|\bft\b\.?)\s*/i,DEBIL=/\s*(?:&|\+|\bx\b|\by\b|\be\b|\band\b|\bcon\b)\s+/i;
 function acreditados(c,a){
   const yo=C.cands.find(x=>x.id===C.lid),d=yo?.dur||dur,p=primero(a);
-  return C.cands.filter(x=>x.dur&&Math.abs(x.dur-d)<=4&&simil(base(x.cancion),c)>=.9&&!/\b(remix|cover|karaoke)\b/i.test(x.cancion)&&contiene(p,x.artista)>=.99)
-    .flatMap(x=>[x.artista,(x.cancion.match(/\b(?:ft|feat|featuring)\b\.?\s+([^)\]]+)/i)||[])[1]]).filter(Boolean);
+  const xs=(C.cands.length?C.cands:C.creditos||[]).filter(x=>x.dur&&Math.abs(x.dur-d)<=4&&simil(base(x.cancion),c)>=.9&&!/\b(remix|cover|karaoke)\b/i.test(x.cancion)&&contiene(p,x.artista)>=.99);
+  return[...new Set([...(C.conLetra||[]),...xs.flatMap(x=>[...x.con,x.artista])])].filter(Boolean);
 }
 async function nombresDe(c,a,inv,todo){
   const xs=todo?[a]:[],es=(m,n)=>simil(m,n)>=.66,pon=n=>{n=n.replace(/^[\s"'.-]+|[\s"'.-]+$/g,'');if(n.length>1&&n.length<50&&!xs.some(m=>es(m,n))&&!(todo&&contiene(n,a)>=.99))xs.push(n)};
@@ -450,6 +450,8 @@ async function contar(){
   // si MusicBrainz no respondió, "disco" queda sin definir y se vuelve a intentar la próxima vez
   const completa=async r=>{if(r.dato?.u||r.disco!==undefined||!a)return;r.disco=await discoDe(c,a,r.dato?.n).catch(()=>undefined);if(r.disco!==undefined){disco(r);guardarla(r)}};
   if(ya){poner(ya);return completa(ya)}
+  // canción guardada o link compartido: no hubo búsqueda, así que se piden los créditos aparte
+  if(a&&!C.cands.length){const x=await consultar({track_name:c,artist_name:primero(a)}).catch(()=>[]);if(mio!==turno||contado!==mio+k)return;C.creditos=x}
   const r=await armarFicha(c,a,an?.invitados||[],!!C.artista||!an?.hip[0]?.delCanal).catch(()=>({hist:[],voces:[],foto:''}));poner(r);guardarla(r);completa(r);
 }
 
