@@ -39,13 +39,13 @@ function medir(){
   cabina.medidas({ancho:t.width,alto:t.height,marco,radio,fotoDesde:chica?.46:.54,letraDesde:chica?2:Math.max(.2,($('verso').getBoundingClientRect().left-t.left)/t.width-.04),
     disco:{x:p.left-t.left+p.width/2,y:p.top-t.top+p.height/2-.105*u,u}});T.style.setProperty('--radio',radio+'px');sucia=true;
 }
-let antes3=0,lento=0,cuadros=0,hasta=0;
-// a 30 cuadros por segundo; si el equipo no alcanza, baja la resolución
+let antes3=0,lento=0,cuadros=0,hasta=0,tope=14;
+// a 60 cuadros por segundo; si el equipo no alcanza, pasa a 30 y luego baja la resolución
 function dibujar(ms){
-  requestAnimationFrame(dibujar);if(document.hidden)return;const dt=ms-antes3;if(dt<30)return;antes3=ms;
+  requestAnimationFrame(dibujar);if(document.hidden)return;const dt=ms-antes3;if(dt<tope)return;antes3=ms;
   // sin movimiento y en silencio solo se redibuja cuando algo cambió
   if(sucia){sucia=false;hasta=ms+3200}if(!movimiento&&!sonando&&ms>hasta)return;cabina.pintar(Math.min(dt,120)/1000);
-  if(dt<200){lento+=(dt-lento)*.04;if(++cuadros>90&&lento>47&&cabina.calidad>.6){cabina.calidad=Math.max(.6,cabina.calidad-.2);cuadros=0;medir()}}
+  if(dt<200){lento+=(dt-lento)*.03;if(++cuadros>150){if(tope<20&&lento>24){tope=30;cuadros=0;lento=33}else if(tope>20&&lento>47&&cabina.calidad>.6){cabina.calidad=Math.max(.6,cabina.calidad-.2);cuadros=0;lento=33;medir()}}}
 }
 /* el color sigue a la canción: primero la portada del video y luego sus cuadros, según avanza */
 let paletas=[],puesta=-1,pideColor=0;
@@ -358,10 +358,16 @@ async function armarFicha(c,a,inv,seguro){
   return r;
 }
 async function discoDe(c,a){
-  const t=s=>s.replace(/["\\]/g,' '),u='https://musicbrainz.org/ws/2/recording?'+new URLSearchParams({fmt:'json',limit:'25',query:`recording:"${t(base(c))}" AND artist:"${t(a.split(/\s*(?:,|&|\bfeat\b)/i)[0])}"`});
-  let j;for(let i=0;!j;i++)try{j=await pedir(u,{espera:12000})}catch(e){if(i>2)throw e;await esperar(1600*(i+1))}
-  const xs=(j.recordings||[]).filter(r=>simil(base(r.title),base(c))>=.8).flatMap(r=>(r.releases||[]).map(x=>{const g=x['release-group']||{};return{id:g.id,n:g.title||x.title,f:x.date||'9999',m:(x.status==='Official'?0:2)+((g['secondary-types']||[]).length?3:0)+(g['primary-type']==='Album'?0:g['primary-type']==='Single'?.4:.8)}})).filter(x=>x.id);
-  xs.sort((a,b)=>a.m-b.m||a.f.localeCompare(b.f));const m=xs[0];return m&&m.m<2.9?{n:m.n,a:/^\d{4}/.test(m.f)&&m.f<'9999'?m.f.slice(0,4):'',u:`https://coverartarchive.org/release-group/${m.id}/front-500`}:null;
+  const t=s=>s.replace(/["\\]/g,' '),q=`recording:"${t(base(c))}" AND artist:"${t(a.split(/\s*(?:,|&|\bfeat\b)/i)[0])}"`;
+  // primero el disco o sencillo original; si no aparece, cualquiera que la traiga
+  for(const f of[' AND status:official AND primarytype:(album OR single) AND -secondarytype:(compilation OR live OR remix OR "dj-mix")','']){
+    const u='https://musicbrainz.org/ws/2/recording?'+new URLSearchParams({fmt:'json',limit:'25',query:q+f});
+    let j;for(let i=0;!j;i++)try{j=await pedir(u,{espera:12000})}catch(e){if(i>2)throw e;await esperar(1700*(i+1))}
+    const xs=(j.recordings||[]).filter(r=>simil(base(r.title),base(c))>=.8).flatMap(r=>(r.releases||[]).map(x=>{const g=x['release-group']||{},v=(x['artist-credit']||[])[0]?.name;return{id:g.id,n:g.title||x.title,f:x.date||'9999',m:(x.status==='Official'?0:2)+((g['secondary-types']||[]).length?3:0)+(v==='Various Artists'?3:0)+(g['primary-type']==='Album'?0:g['primary-type']==='Single'?.4:.8)}})).filter(x=>x.id);
+    xs.sort((a,b)=>a.m-b.m||a.f.localeCompare(b.f));const m=xs[0];if(m&&m.m<2.9)return{n:m.n,a:/^\d{4}/.test(m.f)&&m.f<'9999'?m.f.slice(0,4):'',u:`https://coverartarchive.org/release-group/${m.id}/front-500`};
+    await esperar(1200);
+  }
+  return null;
 }
 function pintarFicha(r){
   const ver=k=>{const h=r.hist[k];[...$('pestanas').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k));

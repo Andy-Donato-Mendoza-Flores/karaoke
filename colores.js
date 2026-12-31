@@ -33,7 +33,7 @@ function extraer(d){
 // paleta completa a partir de esos tonos
 function tema(p){
   const g=p.gris,h=p.h,hf=g?260:p.hf,cf=g?.004:entre(p.cf*.9,.010,.034),h2=p.h2??(h+48)%360;
-  const C=g?.006:entre(p.c*1.2,.105,.205),amarillo=!g&&h>75&&h<125,La=g?.80:amarillo?.80:h>125&&h<215?.68:h>250&&h<320?.60:.61;
+  const C=g?.006:entre(.095+p.c*1.05,.135,.21),amarillo=!g&&h>75&&h<125,La=g?.80:amarillo?.80:h>125&&h<215?.68:h>250&&h<320?.60:.61;
   let acento=lch(La,C,h),tinta='#0d0d10';
   if(La<=.62){let L=La;while(contraste('#ffffff',acento)<4.6&&L>.45){L-=.01;acento=lch(L,C,h)}tinta='#ffffff'}
   if(tinta!=='#ffffff'&&contraste(tinta,acento)<4.6){let L=La;while(contraste(tinta,acento)<4.6&&L<.9){L+=.02;acento=lch(L,C,h)}}
