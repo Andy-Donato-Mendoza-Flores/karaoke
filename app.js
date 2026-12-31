@@ -91,7 +91,7 @@ async function datosVideo(id){
   return Promise.any([delVideo,de('https://noembed.com/embed?url='+v),de('https://www.youtube.com/oembed?format=json&url='+v)]).catch(()=>null);
 }
 async function duracion(id){for(let i=0;i<22;i++){if(infoYT(id)){const d=yt.getDuration?.()||0;if(d>0)return d}await esperar(100)}return 0}
-const tocaTu=()=>{if(!sonando&&C.id)estado('Toca reproducir en el video para empezar')};
+const tocaTu=()=>{if(!sonando&&!anuncio&&C.id)estado('Toca reproducir en el video para empezar')};
 const FALLOS={2:'Ese link de YouTube no es válido.',5:'YouTube no pudo reproducir este video en el navegador.',100:'Ese video ya no existe o es privado.',101:'El dueño de este video no deja reproducirlo fuera de YouTube.',153:'YouTube no reconoce esta página. Ábrela desde su link de internet, no como archivo.'};
 function falloVideo(c){
   errorVideo=true;ponerSonando(false);quiere=false;const q=[C.artista||an?.hip[0]?.a,C.cancion||an?.hip[0]?.c].filter(Boolean).join(' ')||C.titulo;
@@ -104,23 +104,25 @@ function ponerSonando(v){
 }
 function cambio(e){
   if(!C.id)return;
-  if(e===1){if(errorVideo){errorVideo=false;avisar('')}if(!dur){dur=yt.getDuration?.()||0;alSaberDuracion()}anuncio=false;ponerSonando(true);act=-2;recordar();colorear(ahora())}
+  if(e===1){if(errorVideo){errorVideo=false;avisar('')}if(!dur){dur=yt.getDuration?.()||0;alSaberDuracion()}if(anuncio){anuncio=false;ponTipo()}ponerSonando(true);act=-2;recordar();colorear(ahora())}
   else if(e===0){ponerSonando(false);if(marcando)finMarcar();else siguiente()}
   else if(e===2||e===3){ponerSonando(false);pintar(ahora())}
 }
 /* reloj suave: YouTube informa la hora a saltos */
 const reloj={t:0,p:0};
 function ahora(){
-  const p=performance.now();if(demo)return(p/1000)%13.4;
+  const p=performance.now();if(demo)return(p/1000)%13.4;if(anuncio&&!sonando)return reloj.t; // en un anuncio, YouTube da la hora del anuncio
   const v=yt?.getCurrentTime?.()||0;
   if(!sonando){reloj.t=v;reloj.p=p;return v}
   const pred=reloj.t+(p-reloj.p)/1000*vel,er=v-pred;
   reloj.t=Math.abs(er)>.45?v:pred+er*(er>0?.35:.012);reloj.p=p;return reloj.t;
 }
 const ir=t=>{if(!yt||!C.id)return;t=entre(t,0,dur||1e5);yt.seekTo(t,true);reloj.t=t;reloj.p=performance.now();act=-2;if(!sonando)pintar(t)};
-let anuncio=false,horaAnt=0;setInterval(()=>{
+// anuncio antes del video: el reproductor sigue "sin empezar", pero su hora avanza
+let anuncio=false,horaAnt=0;const AVISO_AN='YouTube está pasando un anuncio. La canción empieza cuando termine.';
+setInterval(()=>{
   if(!yt||!C.id||sonando)return;const t=yt.getCurrentTime?.()||0,corre=t>horaAnt+.2;horaAnt=t;
-  if(yt.getPlayerState?.()===-1&&corre&&!anuncio){anuncio=true;estado('YouTube está pasando un anuncio. La letra arranca cuando termine.')}
+  if(yt.getPlayerState?.()===-1&&(corre||anuncio)){anuncio=true;estado(AVISO_AN)}
 },900);
 const alternar=()=>{if(!yt||!C.id)return;sonando?yt.pauseVideo():yt.playVideo()};
 function ponVel(v){vel=v;if(cabina)cabina.vel=v;$('vel').value=String(v);panel.style.setProperty('--vuelta',(1.8/v).toFixed(2)+'s')}
@@ -160,7 +162,7 @@ const TIPOS={palabra:'Palabra por palabra',linea:'Línea por línea',aprox:'Letr
 /* ---------- cantar ---------- */
 async function cantar(id,o={}){
   const mio=++turno,vale=()=>mio===turno,ya=hist.find(h=>h.id===id);
-  demo=false;marcando=null;errorVideo=false;$('marcar').hidden=true;$('ventana').hidden=false;if(innerWidth<720)document.querySelector('.arte').scrollIntoView({behavior:'smooth',block:'start'});quiere=o.sonar!==false;errorLink('');
+  demo=false;marcando=null;errorVideo=anuncio=false;horaAnt=reloj.t=0;$('marcar').hidden=true;$('ventana').hidden=false;if(innerWidth<720)document.querySelector('.arte').scrollIntoView({behavior:'smooth',block:'start'});quiere=o.sonar!==false;errorLink('');
   C={id,titulo:'',canal:'',cancion:ya?.cancion||'',artista:ya?.artista||'',lid:null,cands:[]};an=null;dur=0;off=o.off??ya?.off??0;ponerSonando(false);
   lineas=[];tipo='';pintarLetra();pintarDesfase();ondas();avisar('');limpiarFicha();
   $('play').disabled=$('barrido').disabled=$('compartir').disabled=false;
@@ -195,8 +197,9 @@ function usar(r,x){
   lineas=r.lineas;tipo=r.tipo;C.lid=x.id||null;C.texto=r.texto||'';
   if(x.cancion){C.cancion=x.cancion;C.artista=x.artista||C.artista}
   nombre(C.cancion,C.artista);if(!errorVideo)avisar('');pintarLetra();ondas();act=-2;pintar(ahora());recordar();contar();
-  estado(TIPOS[tipo]||'');if(tipo==='aprox')estado('Esta letra no trae tiempos: va aproximada. Con «Cambiar letra» puedes marcarlos.');
+  ponTipo();
 }
+const ponTipo=()=>estado(anuncio&&!sonando?AVISO_AN:tipo==='aprox'?'Esta letra no trae tiempos: va aproximada. Con «Cambiar letra» puedes marcarlos.':TIPOS[tipo]||'');
 function sinLetra(t,x){
   lineas=[];tipo='';pintarLetra();ondas();estado('');
   if(x){C.cancion=x.cancion;C.artista=x.artista;nombre(x.cancion,x.artista)}
