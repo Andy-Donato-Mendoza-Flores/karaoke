@@ -213,7 +213,7 @@ function siguiente(){const s=cola.shift();if(!s){estado('Fin de la canción');co
 function pintarLetra(){
   $('versos').replaceChildren(...lineas.map((l,i)=>l.li=nodo('li',{onclick:()=>ir(l.t+off)},...l.ps.flatMap(p=>[p.el=nodo('span',{textContent:p.w}),' ']))));
   $('toda').replaceChildren(...lineas.map((l,i)=>l.fila=nodo('li',{className:l.aire||i&&l.t-lineas[i-1].e>5?'aire':''},nodo('button',{type:'button',textContent:l.texto,onclick:()=>ir(l.t+off-.15)}))));
-  $('letraV').hidden=!!lineas.length;foco=-1;act=-2;$('pausa').hidden=true;
+  $('letraV').hidden=!!lineas.length;foco=-1;act=-2;$('pausa').hidden=true;$('verso').classList.remove('espera');
 }
 let golpe=-1;const llenar=(l,v)=>l.ps.forEach(p=>{if(p.v!==v){p.v=v;p.el?.style.setProperty('--p',v)}});
 function recolocar(){const l=lineas[foco],v=$('ventana');if(l?.li)$('versos').style.transform=`translateY(${Math.round(v.clientHeight*.44-l.li.offsetTop-l.li.offsetHeight/2)}px)`}
@@ -235,7 +235,7 @@ function pintar(t){
   // pausas largas: se adelanta la línea que viene y se cuenta 3, 2, 1
   const desde=L?L.e:0,falta=N?N.t-x:0,larga=N&&N.t-desde>4&&(!L||x>L.e+1);
   enfocar(entre(larga?i+1:i,0,lineas.length-1));
-  const ver=!!larga&&falta>0&&!demo&&!marcando;$('pausa').hidden=!ver;
+  const ver=!!larga&&falta>0&&sonando&&!demo&&!marcando;if($('pausa').hidden===ver){$('pausa').hidden=!ver;$('verso').classList.toggle('espera',ver)}
   if(ver){const n=Math.ceil(falta/vel);$('pausaT').textContent=n>3?`${i<0?'Empieza':'Instrumental'}, entras en ${n} s`:'Prepárate';[...$('pausa').querySelectorAll('i')].forEach((e,k)=>{e.hidden=n>3;e.className=k<n?'si':''})}
 }
 function bucle(){cuadroId=0;pintar(ahora());if(sonando||demo)cuadroId=requestAnimationFrame(bucle)}
@@ -312,7 +312,7 @@ async function historiaCancion(c,a){
     // 1) la página de la canción  2) una versión, contada dentro de la canción original
     const propia=ps.find(p=>suena(p)&&contiene(quien,cabeza(p,1500))>=.6);if(propia)return{...propia,l};
     for(const r of red){const p=ps.find(p=>p.title===r.to);if(!p||!suena(p))continue;const s=r.tofragment?await seccion(l,p.title,r.tofragment).catch(()=>''):'';
-      if(s&&contiene(quien,s.slice(0,1500))>=.6)return{...p,l,title:`${r.from}, versión de ${base(p.title)}`,extract:s+'\n'+p.extract,fullurl:p.fullurl+'#'+encodeURIComponent(r.tofragment.replace(/ /g,'_'))}}
+      if(s&&contiene(quien,s.slice(0,1500))>=.6)return{...p,l,version:true,title:`${r.from}, versión de ${base(p.title)}`,extract:s+'\n'+p.extract,fullurl:p.fullurl+'#'+encodeURIComponent(r.tofragment.replace(/ /g,'_'))}}
     const hallada=(await wiki(l,{generator:'search',gsrsearch:`${c} ${quien} ${es?'canción':'song'}`,gsrlimit:'8'}).catch(()=>[])).find(p=>p.extract&&p.pageprops?.disambiguation==null&&simil(base(p.title),b)>=.8&&suena(p)&&contiene(quien,cabeza(p,420))>=.6);
     if(hallada)return{...hallada,l};
   }
@@ -340,10 +340,20 @@ async function integrantes(q){
 }
 const frase=(p,n=110)=>{const d=p.description||'';return d?d[0].toUpperCase()+d.slice(1):(p.extract||'').split('. ')[0].slice(0,n)};
 const parrafos=(p,max=2200)=>{let q=0;return(p.extract||'').split(/\n+/).map(s=>s.trim()).filter(s=>s&&(q+=s.length)<max+s.length)};
+// disco y año según Wikidata: el año es siempre el del disco que se nombra; sin disco, el de la canción
+const anioDe=e=>valores(e,'P577').map(x=>+x.v.time.slice(1,5)).filter(Boolean).sort((a,b)=>a-b)[0]||'';
+async function datoDisco(q){
+  if(!q)return null;const e=(await wd([q],'claims'))[q],d=ids(e,'P361')[0];if(!d)return{n:'',a:anioDe(e)};
+  const x=(await wd([d],'labels|descriptions|claims'))[d],n=x?.labels?.es?.value||x?.labels?.en?.value||'';
+  // «parte de» también se usa para listas o repertorios: solo vale si es un disco
+  const disco=/\b(album|disco|ep|banda sonora|soundtrack|recopilatorio)\b/.test(plano(x?.descriptions?.es?.value+' '+x?.descriptions?.en?.value))||ids(x,'P31').some(t=>/^Q(482994|208569|169930|209939|222910|4176708)$/.test(t));
+  return n&&disco?{n,a:anioDe(x)}:{n:'',a:anioDe(e)};
+}
 async function armarFicha(c,a,inv,seguro){
   const r={hist:[],voces:[],foto:''};
   const[cancion,todo]=await Promise.all([historiaCancion(c,a).catch(()=>null),a?paginaArtista(a).catch(()=>null):null]);
   if(cancion)r.hist.push({k:'La canción',t:cancion.title,p:parrafos(cancion),u:cancion.fullurl,l:cancion.l});
+  if(cancion&&!cancion.version)r.dato=await datoDisco(cancion.pageprops?.wikibase_item).catch(()=>null);
   // el nombre completo puede ser una banda ("Simon & Garfunkel"); si no, se separan los artistas
   let gente=todo?[todo]:[];const nombres=[a,...(todo?[]:a.split(/\s*(?:,|&|\/|\bfeat\.?|\bft\.?|\bx\b|\by\b|\band\b|\bcon\b)\s*/i).filter(Boolean)),...inv];
   for(const n of nombres.slice(1,6)){if(gente.some(g=>simil(g.title,n)>=.66))continue;const p=await paginaArtista(n).catch(()=>null);if(p&&!gente.some(g=>g.pageid===p.pageid&&g.l===p.l))gente.push(p);else if(!p&&n.length>1&&!r.sinPagina?.includes(n))(r.sinPagina??=[]).push(n)}
@@ -385,12 +395,15 @@ function pintarFicha(r){
 let contado='';
 async function contar(){
   const c=base(C.cancion||an?.hip[0]?.c||''),a=C.artista||an?.hip[0]?.a||'',k=plano(c+'|'+a),mio=turno;if(!c||contado===mio+k)return;contado=mio+k;
-  const fichas=leer('fichas2',{}),ya=fichas[k];
-  const poner=r=>{if(mio!==turno||contado!==mio+k)return;pintarFicha(r);if(r.disco){$('album').textContent=[r.disco.n,r.disco.a].filter(Boolean).join(' · ');caratula(r.disco.u).catch(()=>{})}};
-  if(ya)return poner(ya);
-  const d=a?discoDe(c,a).catch(()=>null):null,r=await armarFicha(c,a,an?.invitados||[],!!C.artista||!an?.hip[0]?.delCanal).catch(()=>({hist:[],voces:[],foto:''}));poner(r);
-  r.disco=await d;if(r.disco)poner(r);
-  if(r.hist.length||r.disco){const n={[k]:r,...fichas};guardar('fichas2',Object.fromEntries(Object.entries(n).slice(0,25)))}
+  const ya=leer('fichas3',{})[k];
+  const poner=r=>{if(mio!==turno||contado!==mio+k)return;pintarFicha(r);disco(r)};
+  const disco=r=>{if(mio!==turno||contado!==mio+k)return;const d=r.disco||r.dato;$('album').textContent=d?[d.n,d.a].filter(Boolean).join(' · '):'';if(r.disco)caratula(r.disco.u).catch(()=>{})};
+  const guardarla=r=>{if(r.hist.length||r.disco)guardar('fichas3',Object.fromEntries(Object.entries({[k]:r,...leer('fichas3',{}),...{[k]:r}}).slice(0,25)))};
+  // si la base de discos no respondió, queda sin definir y se vuelve a intentar la próxima vez
+  const buscaDisco=()=>a?discoDe(c,a).catch(()=>undefined):Promise.resolve(null);
+  if(ya){poner(ya);if(ya.disco===undefined){ya.disco=await buscaDisco();if(ya.disco!==undefined){disco(ya);guardarla(ya)}}return}
+  const d=buscaDisco(),r=await armarFicha(c,a,an?.invitados||[],!!C.artista||!an?.hip[0]?.delCanal).catch(()=>({hist:[],voces:[],foto:''}));poner(r);guardarla(r);
+  r.disco=await d;if(r.disco!==undefined){disco(r);guardarla(r)}
 }
 
 /* ---------- cola, historial y link ---------- */
