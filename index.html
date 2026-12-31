@@ -7,12 +7,12 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#161c29">
 <title>Karaoke</title>
-<meta name="description" content="Pega un link de YouTube y canta: la letra aparece sola, al ritmo de la canción, con el disco, la historia y los cantantes.">
+<meta name="description" content="Escribe el nombre de una canción y canta: la letra aparece sola, al ritmo de la canción, con el disco, la historia y los cantantes.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23fff3ec'/%3E%3Ccircle cx='16' cy='16' r='13.5' fill='%23c02d27'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23161c29'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23fff3ec'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap">
-<link rel="stylesheet" href="estilo.css?v=11">
+<link rel="stylesheet" href="estilo.css?v=12">
 </head>
 <body>
 
@@ -25,13 +25,18 @@
 
 <main id="panel">
   <form class="pide modulo luz" id="pide" autocomplete="off">
-    <label class="oculto" for="link">Link de YouTube</label>
-    <div class="campo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>
-    <input id="link" type="text" inputmode="url" placeholder="Pega aquí el link de YouTube" spellcheck="false"></div>
+    <label class="oculto" for="link">Nombre de la canción o link de YouTube</label>
+    <div class="campo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21"/></svg>
+    <input id="link" type="text" enterkeyhint="search" placeholder="Escribe el nombre de la canción o pega un link" spellcheck="false"></div>
     <button class="b principal" id="ir">Cantar</button>
     <button class="b" id="encolar" type="button">Añadir a la cola</button>
     <p id="pideE" role="alert" hidden></p>
   </form>
+
+  <section class="hallazgos modulo luz" id="hallazgos" aria-labelledby="hHallazgos" hidden><div class="vidrio">
+    <div class="titulillo"><h2 id="hHallazgos">Elige el video</h2><button class="b chico" id="hCerrar" type="button">Cerrar</button></div>
+    <div class="rollo"><p id="hEstado" role="status"></p><div class="fila" id="hSalida"></div><ul id="hLista" class="cartas"></ul><div id="cse"></div></div>
+  </div></section>
 
   <div class="telon" id="telon" aria-hidden="true"><canvas id="cabina"></canvas></div>
 
@@ -42,7 +47,7 @@
     </div>
     <div class="nombre">
       <h1 id="titulo">Elige una canción</h1>
-      <p id="artista">Solo necesitas su link de YouTube</p>
+      <p id="artista">Escribe su nombre y elige el video</p>
       <p id="album" class="tenue"></p>
     </div>
   </section>
@@ -112,10 +117,11 @@
   </details>
 </div></dialog>
 
-<script src="js-yaml.min.js?v=11" defer></script>
-<script src="reconocer.js?v=11" defer></script>
-<script src="colores.js?v=11" defer></script>
-<script src="escena.js?v=11" defer></script>
-<script src="app.js?v=11" defer></script>
+<script src="js-yaml.min.js?v=12" defer></script>
+<script src="reconocer.js?v=12" defer></script>
+<script src="buscar.js?v=12" defer></script>
+<script src="colores.js?v=12" defer></script>
+<script src="escena.js?v=12" defer></script>
+<script src="app.js?v=12" defer></script>
 </body>
 </html>

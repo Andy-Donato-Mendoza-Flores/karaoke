@@ -470,15 +470,39 @@ async function encolar(id){
   const x={id,cancion:hist.find(h=>h.id===id)?.cancion||'',artista:hist.find(h=>h.id===id)?.artista||''};cola.push(x);guardar('cola',cola);listas();
   if(!x.cancion)try{const j=await pedir('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));if(j.title){const h=R.analizar(j.title,j.author_name).hip[0];x.cancion=h.c;x.artista=h.a;guardar('cola',cola);listas()}}catch{}
 }
-function delCampo(){
-  const s=$('link').value.trim(),id=R.idVideo(s);errorLink('');if(id){$('link').value='';return id}
-  if(!s)errorLink('Primero pega el link de una canción de YouTube.');
+/* ---------- la casilla: nombre de una canción o link ---------- */
+let busqueda=0;
+const cerrarHallazgos=()=>{busqueda++;$('hallazgos').hidden=true;panel.classList.remove('eligiendo')};
+async function porNombre(q,aCola){
+  const mio=++busqueda,vale=()=>mio===busqueda,salida=(t,...b)=>{$('hEstado').textContent=t;$('hSalida').replaceChildren(...b)},fuera=enlace('Buscar en YouTube',enYouTube(q));
+  $('hHallazgos').textContent=aCola?'Elige cuál añadir a la cola':'Elige el video';$('hLista').replaceChildren();$('hallazgos').hidden=false;panel.classList.add('eligiendo');salida(`Buscando «${q.slice(0,60)}»…`);
+  let xs;try{xs=await Buscar.pedir(q,$('cse'),R.idVideo)}catch(e){if(vale())salida(e.message==='bloqueado'?'No se pudo abrir el buscador. Si tienes un bloqueador de anuncios, desactívalo para esta página.':'El buscador no respondió. Inténtalo otra vez.',boton('Reintentar',()=>porNombre(q,aCola),'b principal'),fuera);return}
+  if(!vale())return;
+  const nada=()=>salida('No encontré videos con ese nombre. Prueba agregando el artista.',fuera);if(!xs.length)return nada();
+  salida('');
+  const elegir=x=>{$('link').value='';if(aCola&&(C.id||cola.length))encolar(x.id);else{cerrarHallazgos();cantar(x.id);return}cerrarHallazgos()};
+  $('hLista').replaceChildren(...xs.map(x=>{
+    const t=nodo('b',{textContent:x.titulo||'Video de YouTube'}),c=nodo('small',{textContent:x.canal||'\u00a0'});
+    const mas=nodo('button',{type:'button',className:'b mas',textContent:'+',title:'Añadir a la cola','aria-label':`Añadir a la cola: ${x.titulo}`,onclick(){encolar(x.id);this.textContent='✓';this.disabled=true}});
+    const li=nodo('li',{},nodo('button',{type:'button',className:'carta',onclick:()=>elegir(x)},nodo('span',{className:'marco'},nodo('img',{src:miniatura(x.id),alt:'',loading:'lazy'}),x.dur?nodo('time',{textContent:mmss(x.dur)}):null),t,c),aCola?null:mas);
+    // YouTube confirma el canal y si el video se puede ver fuera de su página; los que no, se quitan
+    pedir('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+x.id)).then(j=>{if(j.title)t.textContent=x.titulo=j.title;if(j.author_name)c.textContent=j.author_name})
+      .catch(e=>{if(e.estado>=400&&e.estado<500&&e.estado!==429){li.remove();if(vale()&&!$('hLista').children.length)nada()}});
+    return li}));
+}
+function delCampo(aCola){
+  const s=$('link').value.trim(),id=R.idVideo(s);errorLink('');if(id){$('link').value='';cerrarHallazgos();return id}
+  if(!s)errorLink('Escribe el nombre de una canción o pega su link de YouTube.');
   else if(/list=/.test(s))errorLink('Ese link es de una lista. Abre una canción de la lista y copia su link.');
+  else if(/^(?:https?:\/\/|www\.)/i.test(s))errorLink('Ese link no es de un video de YouTube. Prueba escribiendo el nombre de la canción.');
+  else if(Buscar.hay){porNombre(s,aCola);return null}
   else errorLink('Eso no es un link de YouTube.',enYouTube(s),`Buscar «${s.slice(0,40)}» en YouTube`);
   $('link').focus();return null;
 }
-$('pide').onsubmit=e=>{e.preventDefault();const id=delCampo();if(id){$('link').blur();cantar(id)}};
-$('encolar').onclick=()=>{const id=delCampo();if(!id)return;if(demo&&!C.id)cantar(id);else encolar(id)};
+$('pide').onsubmit=e=>{e.preventDefault();const id=delCampo(false);if(id){$('link').blur();cantar(id)}};
+$('encolar').onclick=()=>{const id=delCampo(true);if(!id)return;if(demo&&!C.id)cantar(id);else encolar(id)};
+$('hCerrar').onclick=()=>{cerrarHallazgos();$('link').focus()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('hallazgos').hidden){cerrarHallazgos();$('link').focus()}});
 $('link').addEventListener('paste',e=>{const id=R.idVideo(e.clipboardData?.getData('text')||'');if(id){e.preventDefault();$('link').value='';if(C.id&&sonando)$('link').value='https://youtu.be/'+id;else{$('link').blur();cantar(id)}}});
 $('compartir').onclick=async()=>{const b=$('compartir'),u=location.href;try{await navigator.clipboard.writeText(u);b.textContent='Copiado'}catch{$('link').value=u;$('link').select();b.textContent='Cópialo de arriba'}setTimeout(()=>b.textContent='Copiar link',2200)};
 
@@ -525,7 +549,8 @@ new ResizeObserver(()=>recolocar()).observe($('ventana'));let espera=0;new Resiz
 
 /* ---------- inicio ---------- */
 function inicio(){
-  lineas=R.leerLRC('[00:00.60]Pega un link de YouTube\n[00:03.60]y la letra aparece sola\n[00:06.40]palabra por palabra\n[00:09.00]al ritmo de la canción\n[00:12.20]').lineas;
+  if(!Buscar.hay){$('link').placeholder='Pega aquí el link de YouTube';if(!C.id)$('artista').textContent='Solo necesitas su link de YouTube'}
+  lineas=R.leerLRC((Buscar.hay?'[00:00.60]Escribe el nombre de una canción\n[00:03.60]elige su video':'[00:00.60]Pega un link de YouTube\n[00:03.60]toca Cantar')+'\n[00:06.40]y la letra aparece sola\n[00:09.00]al ritmo de la canción\n[00:12.20]').lineas;
   panel.style.setProperty('--vuelta','6s');tam(letra);pintarLetra();listas();ponerSonando(false);
   const h=new URLSearchParams(location.hash.slice(1)),id=R.idVideo(h.get('v')||'');
   if(id){ponVel(1);cantar(id,{lid:+h.get('l')||undefined,off:h.has('o')?+h.get('o')||0:undefined,sonar:false})}
