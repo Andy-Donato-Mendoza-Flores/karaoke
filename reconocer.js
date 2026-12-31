@@ -79,7 +79,7 @@ function analizar(titulo,canal){
     const[A,B]=seg,sa=Math.max(simil(ch.nombre,A),contiene(A,ch.nombre)),sb=Math.max(simil(ch.nombre,B),contiene(B,ch.nombre));
     if(sb>sa&&sb>=.5){pon(B,A);pon(A,B)}else{pon(A,B);pon(B,A)}
   }else{pon(ch.nombre,seg[0]||t,!ch.tema);pon('',seg[0]||t)}
-  return{hip,marca,invitados:[...new Set(inv.map(s=>sinRuido(s.trim())).filter(s=>s.length>1&&s.length<40))],texto:trozos.join(' ')||t,titulo:full,canal:ch.nombre};
+  return{hip,marca,invitados:[...new Set(inv.map(s=>sinRuido(s.replace(/\s*[*+~_:;=<>•｡♡].*$/u,'').trim())).filter(s=>s.length>1&&s.length<40))],texto:trozos.join(' ')||t,titulo:full,canal:ch.nombre};
 }
 
 /* ---------- elegir la letra correcta ---------- */

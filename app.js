@@ -8,7 +8,7 @@ const esperar=ms=>new Promise(r=>setTimeout(r,ms));
 const nodo=(tag,p={},...hijos)=>{const e=document.createElement(tag);for(const k in p)k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...hijos.filter(h=>h!=null));return e};
 const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem('karaoke-'+k))??d}catch{return d}};
 const guardar=(k,v)=>{try{v==null?localStorage.removeItem('karaoke-'+k):localStorage.setItem('karaoke-'+k,JSON.stringify(v))}catch{}};
-try{for(const v of['fichas','fichas2','fichas3','fichas4'])localStorage.removeItem('karaoke-'+v)}catch{}  // datos de versiones anteriores
+try{for(const v of['fichas','fichas2','fichas3','fichas4','fichas5'])localStorage.removeItem('karaoke-'+v)}catch{}  // datos de versiones anteriores
 async function pedir(u,o={}){
   const c=new AbortController(),k=setTimeout(()=>c.abort(),o.espera||9000);
   try{const r=await fetch(u,{signal:c.signal,headers:o.cab||{}});if(!r.ok)throw Object.assign(Error('http '+r.status),{estado:r.status});return await r.json()}finally{clearTimeout(k)}
@@ -286,7 +286,7 @@ const miniatura=(id,g)=>`https://i.ytimg.com/vi/${id}/${g?'hq720':'mqdefault'}.j
 const imagen=u=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>i.naturalWidth>122?ok(u):no();i.onerror=no;i.src=u;setTimeout(no,12000)});
 let caratulaDe='';const caratula=u=>{const mio=turno;return imagen(u).then(()=>{if(mio!==turno)return;const nueva=`url("${encodeURI(decodeURI(u))}")`;for(const e of[$('funda'),$('etiqueta')])e.style.backgroundImage=caratulaDe?`${nueva},${caratulaDe}`:nueva;caratulaDe=nueva;sucia=true;return cabina?.tapa(u)})};
 const retrato=u=>{const mio=turno;return imagen(u).then(()=>{if(mio===turno){sucia=true;return cabina?.foto(u)}})};
-function nombre(c,a){$('titulo').textContent=c;$('artista').textContent=a||'';document.title=C.id&&c?`${c} · Karaoke`:'Karaoke'}
+function nombre(c,a){$('titulo').textContent=c;$('artista').textContent=(a||'').replace(/\s*;\s*/g,', ');document.title=C.id&&c?`${c} · Karaoke`:'Karaoke'}
 const vacio=t=>nodo('p',{className:'vacio',textContent:t});
 function limpiarFicha(){
   $('album').textContent='';cabina?.foto(null)?.catch?.(()=>{});$('pestanas').replaceChildren();
@@ -307,7 +307,7 @@ async function seccion(l,titulo,sub){
   return v.join('\n');
 }
 async function historiaCancion(c,a){
-  const quien=a.split(/\s*(?:,|&|\/|\bfeat\b|\bft\b)\s*/i)[0]||a,b=base(c);
+  const quien=primero(a),b=base(c);
   for(const l of['es','en']){
     const es=l==='es',nombres=[...new Set([oracion(b),b,titular(b)])],sufijos=es?['',' (canción)',` (canción de ${quien})`]:['',' (song)',` (${quien} song)`];
     const j=await pedir(`https://${l}.wikipedia.org/w/api.php?`+new URLSearchParams({action:'query',format:'json',formatversion:'2',origin:'*',...CAMPOS,titles:nombres.flatMap(n=>sufijos.map(s=>n+s)).slice(0,20).join('|')})).catch(()=>null);
@@ -321,10 +321,15 @@ async function historiaCancion(c,a){
     if(hallada)return{...hallada,l};
   }
 }
-async function paginaArtista(n){
-  const vale=p=>!p.missing&&p.extract&&p.pageprops?.disambiguation==null&&simil(base(p.title),n)>=.66&&OFICIO.test(cabeza(p,320));
+const PRIMERO=/\s*(?:;|,|&|\/|\bfeat\b|\bft\b)\.?\s*/i,primero=a=>a.split(PRIMERO)[0].trim()||a;
+const paginas=new Map();
+function paginaArtista(n,c=''){const k=plano(n)+'|'+plano(c);if(!paginas.has(k))paginas.set(k,buscarArtista(n,c).catch(e=>{paginas.delete(k);throw e}));return paginas.get(k)}
+async function buscarArtista(n,c){
+  const mismo=p=>!p.missing&&p.extract&&p.pageprops?.disambiguation==null&&simil(base(p.title),n)>=.66&&!/^(?:\w+ )?(?:album|disco|cancion|sencillo|pelicula|serie|novela|gira|song|single|film)\b/.test(plano(p.description)),vale=p=>mismo(p)&&OFICIO.test(cabeza(p,320));
   for(const l of['es','en']){
-    const p=(await wiki(l,{titles:n}).catch(()=>[])).find(vale)||(await wiki(l,{generator:'search',gsrsearch:`${n} ${l==='es'?'cantante músico banda':'singer band'}`,gsrlimit:'6'}).catch(()=>[])).find(vale);
+    const busca=t=>wiki(l,{generator:'search',gsrsearch:t,gsrlimit:'6'}).catch(()=>[]);
+    // si hay varias personas con ese nombre, vale la del artículo que menciona esta canción
+    const p=(await wiki(l,{titles:n}).catch(()=>[])).find(vale)||(c&&(await busca(`"${n}" "${c}"`)).find(mismo))||(await busca(`${n} ${l==='es'?'cantante músico banda':'singer band'}`)).find(vale);
     if(p)return{...p,l};
   }
 }
@@ -346,7 +351,8 @@ async function integrantes(q){
     .filter(x=>x.humano&&x.n).sort((a,b)=>(a.ex-b.ex||0)||(b.voz-a.voz)||((b.fin||0)-(a.fin||0))).slice(0,8)};
 }
 const enGrupo=x=>x.fin?x.desde===x.fin?`En el grupo en ${x.fin}`:x.desde?`En el grupo de ${x.desde} a ${x.fin}`:`En el grupo hasta ${x.fin}`:x.desde?`En el grupo desde ${x.desde}`:'';
-const frase=(p,n=110)=>{const d=p.description||'';return d?d[0].toUpperCase()+d.slice(1):(p.extract||'').split('. ')[0].slice(0,n)};
+// la descripción corta de Wikipedia; si no menciona la música y la primera oración sí («es un actor y cantante…»), se usa esa
+const frase=(p,n=110)=>{const d=p.description||'',m=(p.extract||'').slice(0,400).match(/\)?\s(?:es|fue)\s+(?:un|una)\s+([^.\n]{8,120})\./);if(m&&!OFICIO.test(plano(d))&&OFICIO.test(plano(m[1])))return m[1][0].toUpperCase()+m[1].slice(1);return d?d[0].toUpperCase()+d.slice(1):(p.extract||'').split('. ')[0].slice(0,n)};
 const parrafos=(p,max=2200)=>{let q=0;return(p.extract||'').split(/\n+/).map(s=>s.trim()).filter(s=>s&&(q+=s.length)<max+s.length)};
 /* disco de la canción: el campo «álbum» de su artículo en Wikipedia y, si no lo trae, «parte de» en Wikidata.
    El año es siempre el del disco que se nombra; sin disco, el de la canción. La carátula sale de su identificador en MusicBrainz. */
@@ -354,29 +360,49 @@ const anioDe=e=>valores(e,'P577').map(x=>+x.v.time.slice(1,5)).filter(Boolean).s
 const tapaDe=e=>{const id=valores(e,'P436')[0]?.v;return id?frente(id):''},frente=id=>`https://coverartarchive.org/release-group/${id}/front-500`;
 const esDisco=x=>!!x&&(/\b(album|disco|ep|banda sonora|soundtrack|recopilatorio)\b/.test(plano((x.descriptions?.es?.value||'')+' '+(x.descriptions?.en?.value||'')))||ids(x,'P31').some(t=>/^Q(482994|208569|169930|209939|222910|4176708)$/.test(t)));
 async function datoDisco(p,a){
-  const quien=a.split(/\s*(?:,|&|\/|\bfeat\b|\bft\b)\s*/i)[0]||a,q=p.version?'':p.pageprops?.wikibase_item||'';
+  const quien=primero(a),q=p.version?'':p.pageprops?.wikibase_item||'';
   const pide=o=>pedir(`https://${p.l}.wikipedia.org/w/api.php?`+new URLSearchParams({action:'query',format:'json',formatversion:'2',origin:'*',redirects:'1',...o}),{espera:12000}).then(j=>j.query?.pages?.[0]);
   const[w,e]=await Promise.all([pide({prop:'revisions',rvprop:'content',rvslots:'main',pageids:p.pageid,...(p.version?{}:{rvsection:'0'})}).then(x=>x?.revisions?.[0]?.slots?.main?.content||'').catch(()=>''),q?wd([q],'claims').then(x=>x[q]).catch(()=>null):null]);
   const x=albumDe(w,quien,p.version),d=x?.t?(await pide({prop:'pageprops',ppprop:'wikibase_item',titles:x.t}).catch(()=>null))?.pageprops?.wikibase_item:x?'':ids(e,'P361')[0];
   const i=d?(await wd([d],'labels|descriptions|claims').catch(()=>({})))[d]:null,ok=esDisco(i),n=x?.n||(ok?i.labels?.es?.value||i.labels?.en?.value||'':'');
   return n?{n,a:ok?anioDe(i):'',u:(ok&&tapaDe(i))||tapaDe(e)}:e?{n:'',a:anioDe(e),u:tapaDe(e)}:null;
 }
+/* quiénes cantan: el artista principal, los invitados del título y los que la base de letras acredita en la misma grabación */
+const FUERTE=/\s*(?:;|,|\/|\(|\)|\[|\]|\bfeat(?:uring)?\b\.?|\bft\b\.?)\s*/i,DEBIL=/\s*(?:&|\+|\bx\b|\by\b|\be\b|\band\b|\bcon\b)\s+/i;
+function acreditados(c,a){
+  const yo=C.cands.find(x=>x.id===C.lid),d=yo?.dur||dur,p=primero(a);
+  return C.cands.filter(x=>x.dur&&Math.abs(x.dur-d)<=4&&simil(base(x.cancion),c)>=.9&&!/\b(remix|cover|karaoke)\b/i.test(x.cancion)&&contiene(p,x.artista)>=.99)
+    .flatMap(x=>[x.artista,(x.cancion.match(/\b(?:ft|feat|featuring)\b\.?\s+([^)\]]+)/i)||[])[1]]).filter(Boolean);
+}
+async function nombresDe(c,a,inv,todo){
+  const xs=todo?[a]:[],es=(m,n)=>simil(m,n)>=.66,pon=n=>{n=n.replace(/^[\s"'.-]+|[\s"'.-]+$/g,'');if(n.length>1&&n.length<50&&!xs.some(m=>es(m,n))&&!(todo&&contiene(n,a)>=.99))xs.push(n)};
+  for(const s of[...(todo?[]:[a]),...inv,...acreditados(c,a)])for(const t of s.split(FUERTE).map(t=>t.trim()).filter(t=>t.length>1)){
+    if(!DEBIL.test(t)||xs.some(m=>es(m,t))){pon(t);continue}
+    // «Jesse & Joy» es un solo artista; «Zambo Cavero y Óscar Avilés», dos
+    if(await paginaArtista(t).catch(()=>null))pon(t);else t.split(DEBIL).forEach(pon);
+  }
+  return xs.slice(0,6);
+}
 async function armarFicha(c,a,inv,seguro){
-  const r={hist:[],voces:[],foto:''};
-  const[cancion,todo]=await Promise.all([historiaCancion(c,a).catch(()=>null),a?paginaArtista(a).catch(()=>null):null]);
+  const r={hist:[],voces:[],fotos:[],con:[],sin:[]};
+  const[cancion,todo]=await Promise.all([historiaCancion(c,a).catch(()=>null),a?paginaArtista(a,c).catch(()=>null):null]);
   if(cancion)r.hist.push({k:'La canción',t:cancion.title,p:parrafos(cancion),u:cancion.fullurl,l:cancion.l});
   const dato=cancion?datoDisco(cancion,a).catch(()=>null):null;
   // el nombre completo puede ser una banda ("Simon & Garfunkel"); si no, se separan los artistas
-  let gente=todo?[todo]:[];const nombres=[a,...(todo?[]:a.split(/\s*(?:,|&|\/|\bfeat\.?|\bft\.?|\bx\b|\by\b|\band\b|\bcon\b)\s*/i).filter(Boolean)),...inv];
-  for(const n of nombres.slice(1,6)){if(gente.some(g=>simil(g.title,n)>=.66))continue;const p=await paginaArtista(n).catch(()=>null);if(p&&!gente.some(g=>g.pageid===p.pageid&&g.l===p.l))gente.push(p);else if(!p&&n.length>1&&!r.sinPagina?.includes(n))(r.sinPagina??=[]).push(n)}
-  if(!gente.length&&a&&!r.sinPagina?.length)r.sinPagina=[a];
-  for(const g of gente.slice(0,4)){
+  const nombres=a?await nombresDe(c,a,inv,todo):inv,gente=await Promise.all(nombres.map((n,i)=>i||!todo?paginaArtista(n,c).catch(()=>null):todo));
+  const bonito=n=>n===n.toUpperCase()||n===n.toLowerCase()?titular(n):n,hechas=new Set();let cuantos=0,faltan=0;
+  for(let i=0;i<nombres.length;i++){
+    const n=nombres[i],g=gente[i],principal=contiene(n,a)>=.99,k=g&&g.l+g.pageid;if(g?hechas.has(k):principal&&!seguro)continue;
+    hechas.add(k);cuantos++;const visto=g?base(g.title):bonito(n);if(!principal)r.con.push(visto);
+    if(!g){faltan++;r.sin.push(visto);r.voces.push({n:visto,d:principal?'Artista de esta canción':'Participa en esta canción',foto:'',u:''});continue}
     const q=g.pageprops?.wikibase_item,w=q?await integrantes(q).catch(()=>null):null,foto=g.thumbnail?.source||w?.foto||'';
-    r.voces.push({n:base(g.title),d:frase(g),foto,u:g.fullurl});if(!r.foto&&foto)r.foto=foto;
-    if(w?.gente.length)r.voces.push(...w.gente.map((x,i,t)=>({n:x.n,d:[x.d?x.d[0].toUpperCase()+x.d.slice(1):'',enGrupo(x)].filter(Boolean).join('. '),foto:x.foto,u:x.u,voz:x.voz,rotulo:i&&t[i-1].ex===x.ex?'':(x.ex?'Han pasado por ':'Integrantes de ')+base(g.title)})));
-    r.hist.push({k:gente.length>1?base(g.title):'El artista',t:g.title,p:parrafos(g),u:g.fullurl,l:g.l});
+    r.voces.push({n:visto,d:frase(g),foto,u:g.fullurl});foto?r.fotos.push(foto):faltan++;
+    if(w?.gente.length)r.voces.push(...w.gente.map((x,i,t)=>({n:x.n,d:[x.d?x.d[0].toUpperCase()+x.d.slice(1):'',enGrupo(x)].filter(Boolean).join('. '),foto:x.foto,u:x.u,voz:x.voz,rotulo:i&&t[i-1].ex===x.ex?'':(x.ex?'Han pasado por ':'Integrantes de ')+visto})));
+    r.hist.push({k:visto,persona:true,t:g.title,p:parrafos(g),u:g.fullurl,l:g.l});
   }
-  for(const n of r.sinPagina||[])if((seguro||n!==a)&&!r.voces.some(v=>simil(v.n,n)>=.66)&&(gente.length===0||n!==a))r.voces.push({n,d:'',foto:'',u:''});
+  if(cuantos===1)for(const h of r.hist)if(h.persona)h.k='El artista';
+  // en un dueto, si falta la foto de alguien, el holograma usa la imagen del video, donde suelen salir todos
+  if(cuantos>1&&faltan)r.fotos=[];if(!r.hist.length)r.sin=[];
   r.dato=await dato;return r;
 }
 /* último recurso para la carátula: buscar en MusicBrainz, que a veces está saturado y pide esperar */
@@ -384,7 +410,7 @@ async function enMB(que,query,limit){
   for(let i=0;;i++)try{return await pedir(`https://musicbrainz.org/ws/2/${que}?`+new URLSearchParams({fmt:'json',limit,query}),{espera:12000})}catch(e){if(i>2)throw e;await esperar(1700*(i+1))}
 }
 async function discoDe(c,a,album){
-  const t=s=>s.replace(/["\\]/g,' '),art=`AND artist:"${t(a.split(/\s*(?:,|&|\bfeat\b)/i)[0])}"`,otros=g=>(g['secondary-types']||[]).length,clase=g=>g['primary-type']==='Album'?0:g['primary-type']==='Single'?.4:.8;
+  const t=s=>s.replace(/["\\]/g,' '),art=`AND artist:"${t(primero(a))}"`,otros=g=>(g['secondary-types']||[]).length,clase=g=>g['primary-type']==='Album'?0:g['primary-type']==='Single'?.4:.8;
   const da=(n,f,id)=>({n,a:/^\d{4}/.test(f)&&f<'9999'?f.slice(0,4):'',u:frente(id)});
   if(album){
     const g=((await enMB('release-group',`releasegroup:"${t(album)}" ${art}`,'10'))['release-groups']||[]).filter(g=>simil(g.title,album)>=.8).sort((x,y)=>otros(x)-otros(y)||clase(x)-clase(y))[0];
@@ -396,8 +422,8 @@ async function discoDe(c,a,album){
 const lineaDisco=()=>{const t=$('album').textContent,m=t.match(/^(.*) · (\d{4})$/);return!t?'':m?`Esta canción está en el disco ${m[1]}, de ${m[2]}.`:/^\d{4}$/.test(t)?`Canción de ${t}.`:`Esta canción está en el disco ${t}.`};
 function pintarFicha(r){
   const ver=k=>{const h=r.hist[k];[...$('pestanas').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
-    $('historia').replaceChildren(...(k?[]:[nodo('p',{className:'dato',id:'enDisco',textContent:lineaDisco(),hidden:!lineaDisco()})]),...h.p.map(t=>nodo('p',{textContent:t})),nodo('p',{className:'fuente'},'Texto de ',nodo('a',{href:h.u,target:'_blank',rel:'noopener',textContent:`Wikipedia: ${h.t}`}),`${h.l==='en'?' (en inglés)':''}, licencia CC BY-SA.`));$('historia').scrollTop=0};
-  $('pestanas').replaceChildren(...(r.hist.length>1?r.hist.map((h,i)=>nodo('button',{type:'button',className:'b',textContent:h.k,onclick:()=>ver(i)})):[]));
+    $('historia').replaceChildren(...(k?[]:[nodo('p',{className:'dato',id:'enDisco',textContent:lineaDisco(),hidden:!lineaDisco()})]),...h.p.map(t=>nodo('p',{textContent:t})),nodo('p',{className:'fuente'},'Texto de ',nodo('a',{href:h.u,target:'_blank',rel:'noopener',textContent:`Wikipedia: ${h.t}`}),`${h.l==='en'?' (en inglés)':''}, licencia CC BY-SA.`),...(r.sin?.length?[nodo('p',{className:'fuente',textContent:`De ${r.sin.join(' y ')} no encontré página en Wikipedia.`})]:[]));$('historia').scrollTop=0};
+  $('pestanas').replaceChildren(...(r.hist.length>1||r.hist[0]&&!/^(La canción|El artista)$/.test(r.hist[0].k)?r.hist.map((h,i)=>nodo('button',{type:'button',className:'b',textContent:h.k,onclick:()=>ver(i)})):[]));
   r.hist.length?ver(0):$('historia').replaceChildren(vacio('No encontré en Wikipedia una página sobre esta canción ni sobre el artista.'));
   $('voces').replaceChildren(...r.voces.flatMap(v=>{
     const ini=()=>nodo('div',{className:'cara',textContent:(v.n.match(/\p{L}|\p{N}/u)||['?'])[0].toUpperCase()});
@@ -405,19 +431,22 @@ function pintarFicha(r){
     const li=nodo('li',{},cara,nodo('div',{},nodo('div',{className:'quien'},v.u?nodo('a',{className:'n',href:v.u,target:'_blank',rel:'noopener',textContent:v.n}):nodo('span',{className:'n',textContent:v.n}),v.voz?nodo('span',{className:'sello',textContent:'Canta'}):null),nodo('p',{className:'d',textContent:v.d})));
     return v.rotulo?[nodo('li',{className:'grupo',textContent:v.rotulo}),li]:[li]}));
   $('vocesV').hidden=!!r.voces.length;$('vocesV').textContent='No encontré datos de quién la canta.';
-  if(r.foto)retrato(r.foto).catch(()=>{});else retrato(miniatura(C.id,true)).catch(()=>{});
+  if(r.con?.length){C.con=r.con.join(', ');$('artista').textContent=[C.artista||an?.hip[0]?.a||'',C.con].filter(Boolean).join(' ft. ').replace(/\s*;\s*/g,', ');recordar()}
+  galeria=r.fotos?.length?r.fotos:[miniatura(C.id,true)];cual=0;retrato(galeria[0]).catch(()=>{if(galeria[0]!==miniatura(C.id,true))retrato(miniatura(C.id,true)).catch(()=>{})});
 }
+// en los duetos el holograma se turna entre los cantantes
+let galeria=[],cual=0;setInterval(()=>{if(galeria.length>1&&sonando&&movimiento&&!document.hidden)retrato(galeria[++cual%galeria.length]).catch(()=>{})},9000);
 let contado='';
 async function contar(){
   const c=base(C.cancion||an?.hip[0]?.c||''),a=C.artista||an?.hip[0]?.a||'',k=plano(c+'|'+a),mio=turno;if(!c||contado===mio+k)return;contado=mio+k;
-  const ya=leer('fichas5',{})[k];
+  const ya=leer('fichas6',{})[k];
   const poner=r=>{if(mio!==turno||contado!==mio+k)return;pintarFicha(r);disco(r)};
   const disco=r=>{
     if(mio!==turno||contado!==mio+k)return;const w=r.dato||{},m=r.disco||{};
     $('album').textContent=(w.n?[w.n,w.a||m.a]:m.n?[m.n,m.a]:[w.a]).filter(Boolean).join(' · ');const u=w.u||m.u;if(u)caratula(u).catch(()=>{});
     const l=$('enDisco');if(l){l.textContent=lineaDisco();l.hidden=!l.textContent}
   };
-  const guardarla=r=>{if(r.hist.length||r.disco)guardar('fichas5',Object.fromEntries(Object.entries({[k]:r,...leer('fichas5',{}),...{[k]:r}}).slice(0,25)))};
+  const guardarla=r=>{if(r.hist.length||r.disco)guardar('fichas6',Object.fromEntries(Object.entries({[k]:r,...leer('fichas6',{}),...{[k]:r}}).slice(0,25)))};
   // si MusicBrainz no respondió, "disco" queda sin definir y se vuelve a intentar la próxima vez
   const completa=async r=>{if(r.dato?.u||r.disco!==undefined||!a)return;r.disco=await discoDe(c,a,r.dato?.n).catch(()=>undefined);if(r.disco!==undefined){disco(r);guardarla(r)}};
   if(ya){poner(ya);return completa(ya)}
@@ -426,12 +455,12 @@ async function contar(){
 
 /* ---------- cola, historial y link ---------- */
 function recordar(){
-  if(!C.id||demo||!(C.cancion||C.titulo))return;const x={id:C.id,cancion:C.cancion||an?.hip[0]?.c||C.titulo,artista:C.artista||an?.hip[0]?.a||'',lid:C.lid,off};
+  if(!C.id||demo||!(C.cancion||C.titulo))return;const x={id:C.id,cancion:C.cancion||an?.hip[0]?.c||C.titulo,artista:C.artista||an?.hip[0]?.a||'',lid:C.lid,off,con:C.con||''};
   hist=[x,...hist.filter(h=>h.id!==x.id)].slice(0,30);guardar('hist',hist);listas();
   history.replaceState(null,'','#v='+C.id+(C.lid?'&l='+C.lid:'')+(off?'&o='+off:''));
 }
 function listas(){
-  const fila=(x,abrir,quitar)=>nodo('li',{},nodo('button',{type:'button',className:'abrir',onclick:abrir},nodo('img',{src:miniatura(x.id),alt:'',loading:'lazy'}),nodo('span',{},nodo('b',{textContent:x.cancion||'Video de YouTube'}),nodo('small',{textContent:x.artista||''}))),nodo('button',{type:'button',className:'quitar',textContent:'×','aria-label':'Quitar '+(x.cancion||'video'),onclick:quitar}));
+  const fila=(x,abrir,quitar)=>nodo('li',{},nodo('button',{type:'button',className:'abrir',onclick:abrir},nodo('img',{src:miniatura(x.id),alt:'',loading:'lazy'}),nodo('span',{},nodo('b',{textContent:x.cancion||'Video de YouTube'}),nodo('small',{textContent:[(x.artista||'').replace(/\s*;\s*/g,', '),x.con].filter(Boolean).join(' ft. ')}))),nodo('button',{type:'button',className:'quitar',textContent:'×','aria-label':'Quitar '+(x.cancion||'video'),onclick:quitar}));
   $('cola').replaceChildren(...cola.map((x,i)=>fila(x,()=>{cola.splice(i,1);guardar('cola',cola);listas();cantar(x.id)},()=>{cola.splice(i,1);guardar('cola',cola);listas()})));$('colaV').hidden=!!cola.length;
   $('hist').replaceChildren(...hist.slice(0,12).map(x=>fila(x,()=>cantar(x.id),()=>{hist=hist.filter(h=>h.id!==x.id);guardar('hist',hist);guardar('letra-'+x.id,null);listas()})));$('histV').hidden=!!hist.length;
 }
